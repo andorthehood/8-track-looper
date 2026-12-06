@@ -7,7 +7,7 @@ Date: 2026-12-06. Specification: [v0.3](specification-v0.3.md).
 - GNU Arm Embedded GCC 10.3.1 (10.3-2021.10), libDaisy v9.0.0,
   `08087203debc646d3710ec8caa35bac6cf20ab5e`.
 - Clean library build and firmware build succeeded without compiler warnings.
-- 25/25 focused host acceptance groups passed with C++14, strict warnings,
+- 30/30 focused host acceptance groups passed with C++14, strict warnings,
   and again under AddressSanitizer plus UndefinedBehaviorSanitizer.
 - Coverage: boot release arming; continuous shared head; partial and multi-lap
   overwrite/overdub; additive storage above unity; input isolation; pot endpoints
@@ -21,8 +21,8 @@ Date: 2026-12-06. Specification: [v0.3](specification-v0.3.md).
 
 | Region | Used | Allocation |
 | --- | ---: | ---: |
-| Internal flash | 111,128 bytes (84.78%) | 131,072 bytes |
-| AXI SRAM | 54,608 bytes | 524,288 bytes |
+| Internal flash | 111,216 bytes (84.85%) | 131,072 bytes |
+| AXI SRAM | 54,624 bytes | 524,288 bytes |
 | Non-cached DTCM status window | 64 bytes | 131,072 bytes |
 | D2 SRAM, including SDK DMA buffers | 17,224 bytes | 294,912 bytes |
 | Backup SRAM | 12 bytes | 4,096 bytes |
@@ -36,7 +36,7 @@ is internal. The SDK's DMA buffer placement/cache policy is retained.
 Final firmware: `build/eight_track_looper.bin`, SHA-256:
 
 ```text
-eb8163370e6a66bead8bbc20f6e010a85b5b721fd5ad0d4532e8f59ad3d7dfae
+2ff5e3079a779830e0c82115586acec669a80ee39bc36a76dc50b7db05c80c86
 ```
 
 Full section report: [firmware-sections.txt](evidence/firmware-sections.txt).
@@ -52,21 +52,21 @@ The engineering stress image used the full 30-second allocation, synthetic input
 full track gains, actual Field control scanning, and active foreground LED/OLED
 work. Its physical outputs were muted. It ran the complete first lap with eight
 simultaneous overdubs, then eight-track playback, overwrite, and initialized-buffer
-overdubbing. At the final capture it had completed **51,843 audio callbacks**.
+overdubbing. At the final capture it had completed **55,251 audio callbacks**.
 
-- Maximum observed application callback: **133.16 microseconds**, **13.316%**
+- Maximum observed application callback: **134.7 microseconds**, **13.47%**
   of the 1 ms block budget, below the proposed 70% first-build target.
 - Callback-duration deadline violations: **0**.
-- At the final capture: 10,365 LED updates and 1,036 OLED updates; both continued
+- At the final capture: 11,047 LED updates and 1,104 OLED updates; both continued
   advancing throughout the workload, approximately 200 Hz and 20 Hz.
 - Measurement timer: 200,000,000 ticks/second. Status was captured without halting
   the CPU; a one-shot request freezes only a small uncached debug copy while
   audio continues.
 
 The stress image includes the corrected direct-PWM playhead and the new
-volume-independent pot LED meters. The **final normal image** was separately
+volume-independent pot LED meters and the recording-key latch fix. The **final normal image** was separately
 programmed, verified, and observed running: benchmark disabled, 10-second loop,
-maximum callback **111.2 us** (**11.12%**), no
+maximum callback **113.57 us** (**11.357%**), no
 callback-duration violations, and advancing LED/OLED counters. See the
 [stress captures](evidence/benchmark-status.jsonl),
 [final normal capture](evidence/normal-status.json), and
@@ -98,6 +98,25 @@ unassigned-pot-LED policy. The 16-key moving dot remains separate and unchanged.
 Host tests verify independence at zero and unity pot volume and different duck
 gains, plus next-lap playback, meter isolation, decay, and clearing. The user subsequently
 confirmed that recorded-track activity remains visible with the volume pot fully down.
+
+## Recording-key dropout correction
+
+A later hardware report identified recording-key dropouts while held. The pinned
+SDK's `KeyboardState()` requires eight pressed samples but reports release after
+one raw released sample. A single contact glitch can therefore report released
+for eight processing blocks. Recording now uses an independent per-key held latch
+updated only by `KeyboardRisingEdge()` / `KeyboardFallingEdge()`, which recognize
+seven consistent raw scans. The latch starts held until a stable release, so a
+boot-held key or a key inhibited by a length change cannot rearm on a brief glitch.
+No capture envelope or additional debounce timer was introduced; capture ends
+at the next block boundary once the SDK recognizes the debounced release.
+
+Five added regression groups reproduce the actual SDK history patterns and check
+boot bounce, transient release immunity, short-press rejection, uninterrupted
+capture, exact effective-release boundaries, and reset inhibition. Both normal
+and ASan/UBSan runs pass all 30 groups. The timing results and normal firmware
+capture above were repeated with this fix. Physical steady-hold audition awaits
+user confirmation; exhaustive key-by-key wiring checks remain listed below.
 
 ## Still requiring physical acceptance checks
 

@@ -11,7 +11,8 @@ BINARY = build/test_looper
 endif
 
 SOURCES = test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp
-HEADERS = ../src/engine.h ../src/config.h ../src/led_profile.h ../src/ui_mailbox.h
+HEADERS = ../src/engine.h ../src/config.h ../src/led_profile.h ../src/ui_mailbox.h \
+	../src/recording_key.h
 
 .PHONY: all test clean
 all: test

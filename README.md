@@ -13,6 +13,8 @@ Eight aligned mono loop tracks for **Daisy Field**, implemented in C++14 with li
 
 Columns run left to right. Overwrite wins when both keys for one track are held. Simultaneous SW1/SW2 holds are ignored. Recording keys held at startup or through a duration reset must be released before they can record.
 
+Recording holds are latched from the SDK's debounced press and release edges (about seven consistent 1 kHz scans). A brief contact dropout does not stop capture or rearm a held key. Capture stops at the next block boundary after the debounced release, independently of the audio gain fades.
+
 - **Left input:** recorded source, always directly monitored.
 - **Right input:** always monitored, never written into the loops.
 - **Both outputs:** the same mono sum of both inputs and the eight tracks.

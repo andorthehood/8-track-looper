@@ -1,5 +1,10 @@
 /Applications/Xcode.app/Contents/Developer/usr/bin/make -C tests SANITIZE=1
 ./build/test_looper_sanitized
+PASS recording key requires a stable boot release
+PASS recording key retains a hold across release bounce
+PASS recording key rejects sub-debounce presses
+PASS capture survives bounce and stops at debounced release
+PASS recording bounce cannot bypass boot/reset inhibition
 PASS logical bounded initialization and direct monitoring
 PASS independent boot-key release inhibition
 PASS shared silent timeline and exact wrap
@@ -25,4 +30,4 @@ PASS LED centers, midpoints and perimeter wrap
 PASS LED normalization, locality and continuity
 PASS raw PWM preserves LED neighbors and blend
 PASS coherent concurrent UI snapshots
-25/25 host acceptance checks passed
+30/30 host acceptance checks passed

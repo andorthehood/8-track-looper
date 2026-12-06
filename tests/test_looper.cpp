@@ -1,6 +1,7 @@
 #include "config.h"
 #include "engine.h"
 #include "led_profile.h"
+#include "recording_key.h"
 #include "ui_mailbox.h"
 
 #include <algorithm>
@@ -104,6 +105,179 @@ struct Fixture
 
 constexpr uint32_t Fixture::kSampleRate;
 constexpr float Fixture::kStale;
+
+// Reproduce the SDK's 1 kHz eight-bit history and its paired debounced edges.
+// A raw one means released; zero means pressed. History begins at zero on boot.
+struct RecordingKeyTrace
+{
+    looper::RecordingKey key;
+    uint8_t history = 0;
+    unsigned press_transitions = 0;
+    unsigned release_transitions = 0;
+
+    void Scan(bool raw_released)
+    {
+        history = static_cast<uint8_t>((static_cast<unsigned>(history) << 1)
+                                       | (raw_released ? 1U : 0U));
+        const bool was_held = key.Held();
+        key.Update(history == 0x80, history == 0x7f);
+        press_transitions += !was_held && key.Held() ? 1U : 0U;
+        release_transitions += was_held && !key.Held() ? 1U : 0U;
+    }
+
+    void Repeat(bool raw_released, unsigned count)
+    {
+        for(unsigned scan = 0; scan < count; ++scan)
+            Scan(raw_released);
+    }
+};
+
+void ScanRecordingKey(Fixture& fixture, RecordingKeyTrace& key,
+                      bool raw_released, float input = 0.25f)
+{
+    key.Scan(raw_released);
+    fixture.controls.overwrite[0] = key.key.Held();
+    fixture.Apply();
+    fixture.Process(input);
+}
+
+void ScanRecordingKey(Fixture& fixture, RecordingKeyTrace& key,
+                      bool raw_released, unsigned count, float input)
+{
+    for(unsigned scan = 0; scan < count; ++scan)
+        ScanRecordingKey(fixture, key, raw_released, input);
+}
+
+void RecordingKeyRequiresAFullBootRelease()
+{
+    RecordingKeyTrace trace;
+    CHECK(trace.key.Held());
+    trace.Repeat(false, 10);
+    trace.Scan(true); // A one-millisecond release glitch cannot arm the key.
+    for(unsigned scan = 0; scan < 8; ++scan)
+    {
+        trace.Scan(false);
+        CHECK(trace.key.Held());
+    }
+    CHECK(trace.release_transitions == 0);
+    for(unsigned scan = 0; scan < 6; ++scan)
+    {
+        trace.Scan(true);
+        CHECK(trace.key.Held());
+    }
+    trace.Scan(true);
+    CHECK(!trace.key.Held());
+    CHECK(trace.release_transitions == 1);
+    trace.Repeat(true, 20);
+    CHECK(!trace.key.Held());
+    CHECK(trace.release_transitions == 1);
+}
+
+void RecordingKeyIgnoresReleaseGlitchesWhileHeld()
+{
+    RecordingKeyTrace trace;
+    trace.Repeat(true, 8);
+    trace.Repeat(false, 8);
+    CHECK(trace.key.Held());
+    CHECK(trace.press_transitions == 1);
+    trace.Scan(true);
+    CHECK(trace.history != 0); // KeyboardState()==0x00 would now drop the hold.
+    CHECK(trace.key.Held());
+    for(unsigned scan = 0; scan < 8; ++scan)
+    {
+        trace.Scan(false);
+        CHECK(trace.key.Held());
+    }
+    CHECK(trace.press_transitions == 1);
+    CHECK(trace.release_transitions == 1); // Only the original boot release.
+    trace.Repeat(true, 6);
+    CHECK(trace.key.Held());
+    trace.Scan(true);
+    CHECK(!trace.key.Held());
+    CHECK(trace.release_transitions == 2);
+    trace.Repeat(true, 4);
+    CHECK(trace.release_transitions == 2);
+    trace.Repeat(false, 6);
+    CHECK(!trace.key.Held());
+    trace.Scan(false);
+    CHECK(trace.key.Held());
+    CHECK(trace.press_transitions == 2);
+}
+
+void RecordingKeyRejectsShortPresses()
+{
+    for(unsigned pressed_scans = 1; pressed_scans < 7; ++pressed_scans)
+    {
+        RecordingKeyTrace trace;
+        trace.Repeat(true, 8);
+        trace.Repeat(false, pressed_scans);
+        CHECK(!trace.key.Held());
+        trace.Repeat(true, 8);
+        CHECK(!trace.key.Held());
+        CHECK(trace.press_transitions == 0);
+        trace.Repeat(false, 7);
+        CHECK(trace.key.Held());
+        CHECK(trace.press_transitions == 1);
+    }
+}
+
+void RecordingCaptureSurvivesBounceAndEndsAtDebouncedRelease()
+{
+    Fixture f;
+    RecordingKeyTrace key;
+    ScanRecordingKey(f, key, true, 8, 0.25f); // Released and armed at startup.
+    ScanRecordingKey(f, key, false, 8, 0.25f); // Capture starts at frame 14.
+    ScanRecordingKey(f, key, false, 5, 0.25f);
+    ScanRecordingKey(f, key, true, 1, 0.25f); // One raw release bounce.
+    ScanRecordingKey(f, key, false, 8, 0.25f);
+    ScanRecordingKey(f, key, true, 7, 0.25f); // Genuine release at frame 36.
+    ScanRecordingKey(f, key, true, 3, 0.25f);
+    CHECK(f.engine.GetState().position == 40);
+    CHECK(f.engine.GetState().modes[0] == TrackMode::Playback);
+    for(uint32_t frame = 0; frame < 40; ++frame)
+        NEAR(f.engine.ReadSample(frame, 0),
+             frame >= 14 && frame < 36 ? 0.25f : 0.0f, 1e-7f);
+    ScanRecordingKey(f, key, false, 7, 0.5f);
+    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
+    for(uint32_t frame = 40; frame < 46; ++frame)
+        NEAR(f.engine.ReadSample(frame, 0), 0.0f, 0.0f);
+    NEAR(f.engine.ReadSample(46, 0), 0.5f, 1e-7f);
+}
+
+void RecordingBounceCannotBypassBootOrResetInhibition()
+{
+    Fixture f(2);
+    RecordingKeyTrace key;
+    ScanRecordingKey(f, key, false, 10, 0.5f);
+    ScanRecordingKey(f, key, true, 1, 0.5f);
+    ScanRecordingKey(f, key, false, 8, 0.5f);
+    CHECK(!f.engine.GetState().recording);
+    for(uint32_t frame = 0; frame < 19; ++frame)
+        NEAR(f.engine.ReadSample(frame, 0), 0.0f, 0.0f);
+    ScanRecordingKey(f, key, true, 8, 0.5f);
+    ScanRecordingKey(f, key, false, 7, 0.5f);
+    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
+
+    f.controls.length_down_held = true;
+    f.controls.length_down_pressed = true;
+    ScanRecordingKey(f, key, false, 0.5f);
+    CHECK(f.engine.GetState().length_seconds == 1);
+    CHECK(!f.engine.GetState().recording);
+    f.controls.length_down_held = false;
+    f.controls.length_down_pressed = false;
+    ScanRecordingKey(f, key, true, 1, 0.5f);
+    ScanRecordingKey(f, key, false, 8, 0.5f);
+    CHECK(!f.engine.GetState().recording);
+    for(uint32_t frame = 0; frame < 10; ++frame)
+        NEAR(f.engine.ReadSample(frame, 0), 0.0f, 0.0f);
+    ScanRecordingKey(f, key, true, 8, 0.5f);
+    ScanRecordingKey(f, key, false, 6, 0.5f);
+    CHECK(!f.engine.GetState().recording);
+    const uint32_t fresh_frame = f.engine.GetState().position;
+    ScanRecordingKey(f, key, false, 0.5f);
+    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
+    NEAR(f.engine.ReadSample(fresh_frame, 0), 0.5f, 1e-7f);
+}
 
 void StartupIsLogicalAndBounded()
 {
@@ -782,6 +956,11 @@ struct TestCase
 int main()
 {
     const TestCase cases[] = {
+        {"recording key requires a stable boot release", RecordingKeyRequiresAFullBootRelease},
+        {"recording key retains a hold across release bounce", RecordingKeyIgnoresReleaseGlitchesWhileHeld},
+        {"recording key rejects sub-debounce presses", RecordingKeyRejectsShortPresses},
+        {"capture survives bounce and stops at debounced release", RecordingCaptureSurvivesBounceAndEndsAtDebouncedRelease},
+        {"recording bounce cannot bypass boot/reset inhibition", RecordingBounceCannotBypassBootOrResetInhibition},
         {"logical bounded initialization and direct monitoring", StartupIsLogicalAndBounded},
         {"independent boot-key release inhibition", BootKeysRequireIndependentRelease},
         {"shared silent timeline and exact wrap", TimelineContinuesWhenSilentAndMuted},

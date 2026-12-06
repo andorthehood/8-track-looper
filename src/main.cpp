@@ -2,11 +2,13 @@
 #include "engine.h"
 #include "field_mapping.h"
 #include "led_profile.h"
+#include "recording_key.h"
 #include "ui_mailbox.h"
 
 #include "daisy_field.h"
 
 #include <atomic>
+#include <array>
 #include <cstdio>
 
 // Non-cached status window for non-halting SWD reads; no DMA or audio samples
@@ -42,6 +44,7 @@ alignas(32) float DSY_SDRAM_BSS samples[looper::config::kMaxFrames
                                       * looper::config::kTrackCount];
 looper::Engine* engine = nullptr;
 looper::UiMailbox mailbox;
+std::array<looper::RecordingKey, 16> recording_keys;
 std::atomic<std::uint32_t> led_updates{0};
 std::atomic<std::uint32_t> oled_updates{0};
 std::uint32_t callback_count = 0;
@@ -53,6 +56,9 @@ std::uint32_t tick_hz = 0;
 looper::Controls ReadControls()
 {
     hw.ProcessAllControls();
+    for(std::size_t key = 0; key < recording_keys.size(); ++key)
+        recording_keys[key].Update(hw.KeyboardRisingEdge(key),
+                                   hw.KeyboardFallingEdge(key));
     looper::Controls controls;
     for(std::size_t track = 0; track < looper::config::kTrackCount; ++track)
     {
@@ -60,9 +66,9 @@ looper::Controls ReadControls()
         // reach unity and let the engine own the specified 10 ms smoothing.
         controls.pots[track] = hw.GetKnob(track)->GetRawFloat();
         controls.overwrite[track]
-            = hw.KeyboardState(looper::field_mapping::kOverwriteKeys[track]);
+            = recording_keys[looper::field_mapping::kOverwriteKeys[track]].Held();
         controls.overdub[track]
-            = hw.KeyboardState(looper::field_mapping::kOverdubKeys[track]);
+            = recording_keys[looper::field_mapping::kOverdubKeys[track]].Held();
     }
     auto& down = hw.sw[daisy::DaisyField::SW_1];
     auto& up = hw.sw[daisy::DaisyField::SW_2];
