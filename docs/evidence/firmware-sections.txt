@@ -1,0 +1,32 @@
+build/eight_track_looper.elf  :
+section                   size         addr
+.isr_vector                664    134217728
+.text                   109380    134218400
+.ARM.extab                   0    134327780
+.exidx                       8    134327780
+.ARM.attributes             46            0
+.init_array                 52    134327788
+.fini_array                  4    134327840
+.data                     1012    603979776
+.bss                     53592    603980792
+.dtcmram_bss                64    536870912
+.sram1_bss               17224    805306368
+.sdram_bss            46080000   3221225472
+.backup_sram                12    947912704
+.qspiflash_text              0   2415919104
+.qspiflash_data              0   2415919104
+.qspiflash_bss               0   2415919104
+.heap                        0    604034384
+.reserved_for_stack          0    604034384
+.debug_info             837651            0
+.debug_abbrev            76545            0
+.debug_aranges           12184            0
+.debug_ranges            67008            0
+.debug_line             362590            0
+.debug_str              132890            0
+.comment                    73            0
+.debug_frame             45160            0
+.debug_loc              407535            0
+.stab                      204            0
+.stabstr                   441            0
+Total                 48204339

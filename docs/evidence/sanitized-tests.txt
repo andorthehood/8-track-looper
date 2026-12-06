@@ -1,0 +1,28 @@
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C tests SANITIZE=1
+./build/test_looper_sanitized
+PASS logical bounded initialization and direct monitoring
+PASS independent boot-key release inhibition
+PASS shared silent timeline and exact wrap
+PASS partial overwrite and immediate capture release
+PASS additive overdubbing across laps
+PASS unclamped internal float headroom
+PASS overwrite held across multiple laps
+PASS mixed track modes and overwrite precedence
+PASS overdub old-sample monitor compensation
+PASS overwrite audition ramp separate from capture
+PASS quadratic pot taper and exact endpoints
+PASS storage independent of pots and ducking
+PASS single global duck and interrupted linear ramps
+PASS clamp-before-duck and readable clipping hold
+PASS length reset, direct monitoring and held-key inhibition
+PASS per-key rather than per-track reset inhibition
+PASS shrink/expand and first-lap recording survival
+PASS length boundaries and simultaneous-button no-ops
+PASS playback activity excludes live input and fresh capture
+PASS playback activity is independent of pots and ducking
+PASS playback activity attack, release, isolation and reset
+PASS LED centers, midpoints and perimeter wrap
+PASS LED normalization, locality and continuity
+PASS raw PWM preserves LED neighbors and blend
+PASS coherent concurrent UI snapshots
+25/25 host acceptance checks passed
