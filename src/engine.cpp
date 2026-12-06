@@ -93,6 +93,7 @@ void Engine::ChangeLength(uint32_t seconds, const Controls& controls)
     initialized_frames_ = 0;
     modes_.fill(TrackMode::Playback);
     playback_levels_.fill(0.0f);
+    last_loop_mix_ = 0.0f;
     for(size_t track = 0; track < config::kTrackCount; ++track)
     {
         // Empty loops need no monitor fade. The global duck retains its current
@@ -196,6 +197,7 @@ float Engine::Process(float recording_input, float passthrough_input)
             playback_levels_[track] = 0.0f;
     }
 
+    last_loop_mix_ = loop_mix;
     const float mix = config::kRecordMonitorGain * recording_input
                       + config::kPassthroughGain * passthrough_input + loop_mix;
     const float scaled = config::kMasterGain * mix;

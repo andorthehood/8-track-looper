@@ -59,6 +59,10 @@ class Engine
     float Process(float recording_input, float passthrough_input);
     EngineState GetState() const;
 
+    // Signed loop-only mix from the last frame, after track volume/audition
+    // gains and before live monitoring, master gain, protection, or ducking.
+    float LoopMix() const { return last_loop_mix_; }
+
     // Future/uninitialized positions are logically silent even if SDRAM is stale.
     float ReadSample(uint32_t frame, size_t track) const;
 
@@ -90,6 +94,7 @@ class Engine
     uint32_t clip_remaining_ = 0;
     float pot_step_;
     float playback_led_decay_;
+    float last_loop_mix_ = 0.0f;
     bool recording_ = false;
 
     std::array<TrackMode, config::kTrackCount> modes_{};
