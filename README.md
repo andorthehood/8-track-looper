@@ -51,7 +51,14 @@ Storage is interleaved as eight adjacent float samples per frame, aligned in ext
 
 ## Build and program
 
-Install the [Daisy toolchain](https://docs.daisy.audio/tutorials/cpp-dev-env/), including `arm-none-eabi-gcc`, GNU Make, and `dfu-util` or OpenOCD. Clone this repository with `--recurse-submodules`; from an existing checkout run:
+Install the [Daisy toolchain](https://docs.daisy.audio/tutorials/cpp-dev-env/), including `arm-none-eabi-gcc`, GNU Make, and `dfu-util` or OpenOCD.
+
+```sh
+git clone --recurse-submodules https://github.com/andorthehood/8-track-looper.git
+cd 8-track-looper
+```
+
+From an existing checkout, initialize the pinned dependencies and build:
 
 ```sh
 git submodule update --init --recursive
