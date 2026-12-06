@@ -17,7 +17,7 @@ Date: 2026-12-06. Specification: [v0.3](specification-v0.3.md).
   LED perimeter/blend/continuity; direct PWM mapping; pre-pot playback meters,
   meter decay/reset/isolation; concurrent coherent UI reads including meter values.
 
-## Final normal-image memory map
+## Debounce-fix image memory map (bff2d87)
 
 | Region | Used | Allocation |
 | --- | ---: | ---: |
@@ -33,7 +33,7 @@ Its eight float samples per frame are contiguous. The binary contains no SDRAM
 payload; runtime initialization uses the sequential frontier. Small engine/UI state
 is internal. The SDK's DMA buffer placement/cache policy is retained.
 
-Final firmware: `build/eight_track_looper.bin`, SHA-256:
+Debounce-fix firmware SHA-256:
 
 ```text
 2ff5e3079a779830e0c82115586acec669a80ee39bc36a76dc50b7db05c80c86
@@ -121,11 +121,11 @@ key-by-key wiring checks remain listed below.
 
 ## Still requiring physical acceptance checks
 
-- Confirm every B/A recording key, pot number, polarity, and end stop, including
+- Confirm every B/A selection key, pot number, polarity, and end stop, including
   held-at-boot and held-through-reset behavior on this unit.
 - Feed independent signals to both inputs and verify left-only capture, always-on
   right pass-through, identical mono outputs, and recording-monitor balance.
-- Audition the global duck depth and transitions, simultaneous recordings, muted
+- Audition the global duck depth and transitions, gated overwrite/overdub, muted
   track recording, and overload indication with real signals.
 - Identify the actual board revision and test left-to-right input normalization;
   the Rev4 schematic's one-jack behavior is documented, not inferred in firmware.
@@ -134,3 +134,62 @@ key-by-key wiring checks remain listed below.
 - Check the LED's optical profile over the entire perimeter and at all durations.
   Raw PWM preserves numerical weights; LED variation and perception remain physical.
 - Independently assess DMA/SAI errors, end-to-end latency, and extended operation.
+
+## OLED recording-input and loop-mix meters
+
+The display update replaces the instrument title and CPU percentage
+with two peak bars: `REC IN` for the gain-adjusted recording source, and `LOOPS`
+for the signed eight-track sum after track pots and audition fades. Both live
+monitor paths are excluded from `LOOPS`; its tap precedes master gain, protection,
+and ducking. Loop length, track modes, and the clipping hold remain visible.
+Meter bars span -60 to 0 dBFS with a 300 ms release time constant. Audio routing
+is unchanged.
+
+Normal and ASan/UBSan host suites pass 35/35, including signed loop summing,
+live-input exclusion, pot and audition behavior, reset silence, peak response,
+and coherent publication of both meter values. The normal image built without
+warnings, uses 113,144 flash bytes and 54,656 AXI SRAM bytes, and was programmed
+and verified through ST-Link. Display bounds and zero/full meter bars were
+reviewed against the pinned SDK drawing API.
+
+The running image reported benchmark disabled, a 4-second loop at capture, maximum observed
+normal-operation callback 133.31 us (13.331% of its block budget),
+zero callback-duration violations, and advancing display counters. Earlier
+stress measurements above refer to the debounce-fix image.
+
+OLED meter audition firmware SHA-256: `a4e0844c31bc83656c728730922aba8bd8edb6a507a834391ba22ccb737276e7`.
+
+## Gate-controlled recording
+
+The user selected one armed track and recording mode at a time. Upper keys arm
+overwrite and lower keys arm overdub; key release no longer stops capture. A
+seven-scan debounced gate holds the selected capture active. Selection changes
+while HIGH prepare the next gate, and startup requires a stable LOW. Existing
+engine inhibition keeps a gate held through a length reset from restarting capture.
+
+The OLED shows pending ARM selection separately from actual W/D recording;
+WAIT requests a gate release and GATE indicates an effective high hold. The
+recording-input and loop-only mix meters, read-head dot, and pot LEDs remain.
+Gate Out is held HIGH as the series-switch source.
+
+The official Rev4 schematic was visually inspected: a non-inverting 1.5x buffer
+fed from the Seed's 3.3V GPIO provides nominally about 5V at Gate Out. Gate In
+uses a transistor and pull-down path, so a series normally-open tip-to-tip
+switch yields LOW when open and HIGH when closed, with sleeves sharing ground.
+Actual jack voltage and the connected board revision are not yet measured.
+
+Normal and ASan/UBSan tests pass 41/41, including startup-high protection,
+seven-scan edge/glitch behavior, exclusive and deferred selection, exact gated
+storage intervals, and queued-selection/reset inhibition. Firmware built without
+warnings, uses 113,984 flash bytes and 54,696 AXI SRAM bytes, and was programmed
+and verified through ST-Link. The initial running capture showed no armed
+selection and no effective recording while the input was HIGH, exercising the
+startup interlock. A later debugger capture confirmed the gate transitioned LOW
+and cleared the interlock. The user then confirmed end-to-end gate recording
+works on the connected Field.
+
+The current normal-operation capture reports maximum callback
+125.31 us (12.531% of its 1 ms budget), zero
+callback-duration violations, and advancing display counters.
+
+Gate-control firmware SHA-256: `67bf5e211e039e05a398c8a2398c1f6e0c5c6f16b7c204c569d55a068625ab79`.

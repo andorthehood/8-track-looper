@@ -1,7 +1,9 @@
 #include "config.h"
 #include "engine.h"
 #include "field_mapping.h"
+#include "gate_recorder.h"
 #include "led_profile.h"
+#include "level_meter.h"
 #include "recording_key.h"
 #include "ui_mailbox.h"
 
@@ -9,6 +11,7 @@
 
 #include <atomic>
 #include <array>
+#include <cmath>
 #include <cstdio>
 
 // Non-cached status window for non-halting SWD reads; no DMA or audio samples
@@ -45,6 +48,8 @@ alignas(32) float DSY_SDRAM_BSS samples[looper::config::kMaxFrames
 looper::Engine* engine = nullptr;
 looper::UiMailbox mailbox;
 std::array<looper::RecordingKey, 16> recording_keys;
+looper::GateRecorder gate_recorder;
+std::array<looper::LevelMeter, 2> io_meters;
 std::atomic<std::uint32_t> led_updates{0};
 std::atomic<std::uint32_t> oled_updates{0};
 std::uint32_t callback_count = 0;
@@ -56,19 +61,36 @@ std::uint32_t tick_hz = 0;
 looper::Controls ReadControls()
 {
     hw.ProcessAllControls();
+    std::array<bool, 16> key_pressed{};
     for(std::size_t key = 0; key < recording_keys.size(); ++key)
+    {
+        const bool was_held = recording_keys[key].Held();
         recording_keys[key].Update(hw.KeyboardRisingEdge(key),
                                    hw.KeyboardFallingEdge(key));
+        key_pressed[key] = !was_held && recording_keys[key].Held();
+    }
+    // At most one new selection per scan; lowest track wins simultaneous keys,
+    // and overwrite takes precedence over overdub for that same track.
+    for(std::size_t track = 0; track < looper::config::kTrackCount; ++track)
+    {
+        if(key_pressed[looper::field_mapping::kOverwriteKeys[track]])
+        {
+            gate_recorder.Select(track, looper::TrackMode::Overwrite);
+            break;
+        }
+        if(key_pressed[looper::field_mapping::kOverdubKeys[track]])
+        {
+            gate_recorder.Select(track, looper::TrackMode::Overdub);
+            break;
+        }
+    }
+    gate_recorder.UpdateGate(hw.gate_in.State());
     looper::Controls controls;
     for(std::size_t track = 0; track < looper::config::kTrackCount; ++track)
     {
         // Field helpers retain the physical mux order. Raw normalized values
         // reach unity and let the engine own the specified 10 ms smoothing.
         controls.pots[track] = hw.GetKnob(track)->GetRawFloat();
-        controls.overwrite[track]
-            = recording_keys[looper::field_mapping::kOverwriteKeys[track]].Held();
-        controls.overdub[track]
-            = recording_keys[looper::field_mapping::kOverdubKeys[track]].Held();
     }
     auto& down = hw.sw[daisy::DaisyField::SW_1];
     auto& up = hw.sw[daisy::DaisyField::SW_2];
@@ -77,6 +99,7 @@ looper::Controls ReadControls()
     // The SDK recognizes RisingEdge one scan before Pressed becomes true.
     controls.length_down_held = down.Pressed() || controls.length_down_pressed;
     controls.length_up_held = up.Pressed() || controls.length_up_pressed;
+    gate_recorder.Apply(controls);
     return controls;
 }
 
@@ -111,26 +134,25 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
                    daisy::AudioHandle::OutputBuffer out,
                    std::size_t size)
 {
-#if LOOPER_BENCHMARK
-    (void)in;
-#endif
     const auto started = daisy::System::GetTick();
     auto controls = ReadControls();
     const auto phase = BenchmarkControls(controls);
     engine->BeginBlock(controls);
     for(std::size_t i = 0; i < size; ++i)
     {
+        float recording_source = in[looper::config::kRecordingInputChannel][i];
+        float mono = 0.0f;
 #if LOOPER_BENCHMARK
-        const float input = ((callback_count * size + i) & 32u) ? 0.1f : -0.1f;
+        recording_source = ((callback_count * size + i) & 32u) ? 0.1f : -0.1f;
         // Exercise all calculations and SDRAM while muting physical outputs.
-        engine->Process(input, -input * 0.5f);
-        out[0][i] = out[1][i] = 0.0f;
+        engine->Process(recording_source, -recording_source * 0.5f);
 #else
-        const float mono = engine->Process(
-            in[looper::config::kRecordingInputChannel][i],
-            in[looper::config::kPassthroughInputChannel][i]);
-        out[0][i] = out[1][i] = mono;
+        mono = engine->Process(
+            recording_source, in[looper::config::kPassthroughInputChannel][i]);
 #endif
+        io_meters[0].Process(looper::config::kRecordingGain * recording_source);
+        io_meters[1].Process(engine->LoopMix());
+        out[0][i] = out[1][i] = mono;
     }
     ++callback_count;
     const auto state = engine->GetState();
@@ -145,6 +167,25 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
             state.playback_levels[track] / looper::config::kPlaybackLedFullScale);
     }
     snapshot.flags = state.clipped ? 1u : 0u;
+    if(gate_recorder.GateHeld())
+    {
+        snapshot.flags |= 2u;
+        if(!state.recording)
+            snapshot.flags |= 4u;
+    }
+    const auto armed = gate_recorder.Armed();
+    if(armed.valid)
+        snapshot.armed_mode_bits = static_cast<std::uint32_t>(armed.mode)
+                                   << (armed.track * 2);
+    const auto encode_level = [](float level) -> std::uint32_t {
+        if(!(level > 0.0f))
+            return 0;
+        if(level >= 1.0f)
+            return 65535;
+        return static_cast<std::uint32_t>(level * 65535.0f + 0.5f);
+    };
+    snapshot.recording_level = encode_level(io_meters[0].Value());
+    snapshot.loop_mix_level = encode_level(io_meters[1].Value());
     snapshot.callback_count = callback_count;
     snapshot.benchmark_phase = phase;
 
@@ -170,7 +211,7 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
         looper_debug.length_frames = state.length_frames;
         looper_debug.position = state.position;
         looper_debug.mode_bits = snapshot.mode_bits;
-        looper_debug.flags = snapshot.flags;
+        looper_debug.flags = snapshot.flags | (snapshot.armed_mode_bits << 8);
         looper_debug.led_updates = led_updates.load(std::memory_order_relaxed);
         looper_debug.oled_updates = oled_updates.load(std::memory_order_relaxed);
         looper_debug.benchmark_enabled = LOOPER_BENCHMARK;
@@ -205,15 +246,55 @@ void Text(std::uint8_t y, const char* text)
     hw.display.WriteString(text, Font_6x8, true);
 }
 
+void LevelBar(std::uint8_t y, const char* label, std::uint32_t encoded_level)
+{
+    Text(y + 1, label);
+    const float peak = static_cast<float>(encoded_level) / 65535.0f;
+    float fill = 0.0f;
+    if(peak > 0.0f)
+        fill = (20.0f * std::log10(peak) - looper::config::kIoMeterFloorDb)
+               / -looper::config::kIoMeterFloorDb;
+    fill = fill < 0.0f ? 0.0f : (fill > 1.0f ? 1.0f : fill);
+    const auto width = static_cast<std::uint8_t>(fill * 84.0f + 0.5f);
+    hw.display.DrawRect(42, y, 127, y + 9, true, false);
+    if(width != 0)
+        hw.display.DrawRect(43, y + 1, 42 + width, y + 8, true, true);
+}
+
 void UpdateOled(const looper::UiSnapshot& state)
 {
     char line[24];
     hw.display.Fill(false);
-    Text(0, "8 track looper");
-    std::snprintf(line, sizeof(line), "Length: %lu s",
-                  static_cast<unsigned long>(state.length_frames / looper::config::kSampleRate));
-    Text(12, line);
-    Text(24, "1 2 3 4 5 6 7 8");
+    const auto seconds = static_cast<unsigned long>(
+        state.length_frames / looper::config::kSampleRate);
+    std::snprintf(line, sizeof(line), "%lus UNARMED", seconds);
+    for(unsigned track = 0; track < looper::config::kTrackCount; ++track)
+    {
+        const auto mode = (state.armed_mode_bits >> (track * 2)) & 3u;
+        if(mode != 0)
+        {
+            std::snprintf(line, sizeof(line), "%lus ARM %u%c", seconds, track + 1,
+                          mode == 1 ? 'W' : 'D');
+            break;
+        }
+    }
+    Text(0, line);
+    if(state.flags & 1u)
+    {
+        hw.display.SetCursor(104, 0);
+        hw.display.WriteString("CLIP", Font_6x8, true);
+    }
+#if LOOPER_BENCHMARK
+    hw.display.SetCursor(72, 0);
+    hw.display.WriteString("TEST", Font_6x8, true);
+#else
+    if(state.flags & 2u)
+    {
+        hw.display.SetCursor(72, 0);
+        hw.display.WriteString((state.flags & 4u) ? "WAIT" : "GATE", Font_6x8, true);
+    }
+#endif
+    Text(12, "1 2 3 4 5 6 7 8");
     for(unsigned track = 0; track < looper::config::kTrackCount; ++track)
     {
         const auto mode = (state.mode_bits >> (track * 2)) & 3u;
@@ -221,15 +302,9 @@ void UpdateOled(const looper::UiSnapshot& state)
         line[track * 2 + 1] = ' ';
     }
     line[16] = '\0';
-    Text(34, line);
-    const auto load = static_cast<unsigned long>(
-        static_cast<std::uint64_t>(state.max_callback_ticks) * 1000 / ticks_per_block);
-    std::snprintf(line, sizeof(line), "Max %lu.%lu%% %s", load / 10, load % 10,
-                  (state.flags & 1u) ? "CLIP" : "");
-    Text(48, line);
-#if LOOPER_BENCHMARK
-    Text(56, "STRESS TEST / MUTED");
-#endif
+    Text(22, line);
+    LevelBar(36, "REC IN", state.recording_level);
+    LevelBar(52, "LOOPS", state.loop_mix_level);
     hw.display.Update();
 }
 
@@ -241,7 +316,7 @@ int main()
     hw.Init();
     hw.SetAudioSampleRate(daisy::SaiHandle::Config::SampleRate::SAI_48KHZ);
     hw.SetAudioBlockSize(looper::config::kBlockSize);
-    hw.gate_out.Write(false);
+    hw.gate_out.Write(true); // Buffered gate voltage for a series loopback switch.
     hw.SetCvOut1(0);
     hw.SetCvOut2(0);
     hw.led_driver.SetAllTo(0.0f);

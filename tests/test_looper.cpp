@@ -1,6 +1,8 @@
 #include "config.h"
 #include "engine.h"
+#include "gate_recorder.h"
 #include "led_profile.h"
+#include "level_meter.h"
 #include "recording_key.h"
 #include "ui_mailbox.h"
 
@@ -279,6 +281,230 @@ void RecordingBounceCannotBypassBootOrResetInhibition()
     NEAR(f.engine.ReadSample(fresh_frame, 0), 0.5f, 1e-7f);
 }
 
+void RepeatGate(looper::GateRecorder& gate, bool high, unsigned scans)
+{
+    for(unsigned scan = 0; scan < scans; ++scan)
+        gate.UpdateGate(high);
+}
+
+void CheckGateHolds(const Controls& controls, bool valid, size_t selected_track = 0,
+                    TrackMode mode = TrackMode::Playback)
+{
+    for(size_t track = 0; track < config::kTrackCount; ++track)
+    {
+        CHECK(controls.overwrite[track]
+              == (valid && track == selected_track && mode == TrackMode::Overwrite));
+        CHECK(controls.overdub[track]
+              == (valid && track == selected_track && mode == TrackMode::Overdub));
+    }
+}
+
+void GateRequiresAStableLowBeforeItsFirstRecordingRise()
+{
+    looper::GateRecorder gate;
+    Controls controls;
+    CHECK(gate.GateHeld());
+    CHECK(gate.WaitingForLow());
+    CHECK(!gate.Armed().valid);
+    CHECK(!gate.Active().valid);
+    gate.Select(2, TrackMode::Overwrite);
+    CHECK(gate.Armed().valid);
+    CHECK(gate.Armed().track == 2);
+    CHECK(gate.Armed().mode == TrackMode::Overwrite);
+    RepeatGate(gate, true, 30);
+    gate.Apply(controls);
+    CheckGateHolds(controls, false);
+    CHECK(gate.WaitingForLow());
+    RepeatGate(gate, false, 6);
+    CHECK(gate.GateHeld());
+    CHECK(gate.WaitingForLow());
+    gate.UpdateGate(false);
+    CHECK(!gate.GateHeld());
+    CHECK(!gate.WaitingForLow());
+    gate.Apply(controls);
+    CheckGateHolds(controls, false);
+    RepeatGate(gate, true, 6);
+    CHECK(!gate.GateHeld());
+    CHECK(!gate.Active().valid);
+    gate.UpdateGate(true);
+    CHECK(gate.GateHeld());
+    CHECK(gate.Active().valid);
+    gate.Apply(controls);
+    CheckGateHolds(controls, true, 2, TrackMode::Overwrite);
+}
+
+void GateRejectsShortPulsesAndRetainsHoldsAcrossLowGlitches()
+{
+    looper::GateRecorder gate;
+    Controls controls;
+    gate.Select(1, TrackMode::Overdub);
+    RepeatGate(gate, false, 7);
+    RepeatGate(gate, true, 6);
+    RepeatGate(gate, false, 7);
+    CHECK(!gate.GateHeld());
+    CHECK(!gate.Active().valid);
+    gate.Apply(controls);
+    CheckGateHolds(controls, false);
+    RepeatGate(gate, true, 7);
+    CHECK(gate.GateHeld());
+    gate.UpdateGate(false);
+    CHECK(gate.GateHeld());
+    RepeatGate(gate, true, 8);
+    gate.Apply(controls);
+    CheckGateHolds(controls, true, 1, TrackMode::Overdub);
+    RepeatGate(gate, false, 6);
+    CHECK(gate.GateHeld());
+    CHECK(gate.Active().valid);
+    gate.UpdateGate(false);
+    CHECK(!gate.GateHeld());
+    CHECK(!gate.Active().valid);
+    gate.Apply(controls);
+    CheckGateHolds(controls, false);
+}
+
+void GateSelectionIsLatchedAtTheRecognizedRisingEdge()
+{
+    looper::GateRecorder gate;
+    RepeatGate(gate, false, 7);
+    gate.Select(1, TrackMode::Overwrite);
+    CHECK(!gate.Active().valid); // Selection alone never starts a capture.
+    RepeatGate(gate, true, 6);
+    gate.Select(5, TrackMode::Overdub); // The key scan precedes this block's edge.
+    gate.UpdateGate(true);
+    CHECK(gate.Active().track == 5);
+    CHECK(gate.Active().mode == TrackMode::Overdub);
+    gate.Select(3, TrackMode::Overwrite);
+    RepeatGate(gate, true, 20);
+    CHECK(gate.Armed().track == 3);
+    CHECK(gate.Armed().mode == TrackMode::Overwrite);
+    CHECK(gate.Active().track == 5);
+    CHECK(gate.Active().mode == TrackMode::Overdub);
+    RepeatGate(gate, false, 7);
+    RepeatGate(gate, true, 7);
+    CHECK(gate.Active().track == 3);
+    CHECK(gate.Active().mode == TrackMode::Overwrite);
+    gate.Select(3, TrackMode::Overdub);
+    CHECK(gate.Active().mode == TrackMode::Overwrite);
+    RepeatGate(gate, false, 7);
+    RepeatGate(gate, true, 7);
+    CHECK(gate.Active().track == 3);
+    CHECK(gate.Active().mode == TrackMode::Overdub);
+}
+
+void GateIgnoresInvalidSelectionsAndPreservesNonRecordingControls()
+{
+    looper::GateRecorder gate;
+    Controls controls;
+    controls.overwrite.fill(true);
+    controls.overdub.fill(true);
+    controls.pots[6] = 0.9f;
+    controls.length_up_held = true;
+    controls.length_up_pressed = true;
+    RepeatGate(gate, false, 7);
+    RepeatGate(gate, true, 7); // No selection was armed on this valid gate rise.
+    gate.Apply(controls);
+    CheckGateHolds(controls, false);
+    CHECK(controls.pots[6] == 0.9f);
+    CHECK(controls.length_up_held);
+    CHECK(controls.length_up_pressed);
+    gate.Select(2, TrackMode::Overwrite);
+    CHECK(!gate.Active().valid); // Selecting while already high is queued too.
+    gate.Select(config::kTrackCount, TrackMode::Overdub);
+    gate.Select(std::numeric_limits<size_t>::max(), TrackMode::Overwrite);
+    gate.Select(0, TrackMode::Playback);
+    gate.Select(0, static_cast<TrackMode>(99));
+    CHECK(gate.Armed().valid);
+    CHECK(gate.Armed().track == 2);
+    CHECK(gate.Armed().mode == TrackMode::Overwrite);
+    RepeatGate(gate, false, 7);
+    RepeatGate(gate, true, 7);
+    controls.overwrite.fill(true);
+    controls.overdub.fill(true);
+    gate.Apply(controls);
+    CheckGateHolds(controls, true, 2, TrackMode::Overwrite);
+    CHECK(controls.pots[6] == 0.9f);
+    CHECK(controls.length_up_held);
+    CHECK(controls.length_up_pressed);
+}
+
+void ScanGateEngine(Fixture& fixture, looper::GateRecorder& gate, bool high,
+                    unsigned scans, float left = 0.1f, float right = 0.8f)
+{
+    for(unsigned scan = 0; scan < scans; ++scan)
+    {
+        gate.UpdateGate(high);
+        gate.Apply(fixture.controls);
+        fixture.Apply();
+        fixture.Process(left, right);
+    }
+}
+
+void GateCapturesOnlyTheSelectedTrackAtFullRecordingGain()
+{
+    Fixture f;
+    f.Prime(3, 0.2f);
+    looper::GateRecorder gate;
+    gate.Select(3, TrackMode::Overwrite);
+    ScanGateEngine(f, gate, false, 7);
+    ScanGateEngine(f, gate, true, 7);
+    ScanGateEngine(f, gate, true, 10);
+    ScanGateEngine(f, gate, false, 7);
+    CHECK(f.engine.GetState().position == 31);
+    CHECK(!f.engine.GetState().recording);
+    gate.Select(3, TrackMode::Overdub);
+    ScanGateEngine(f, gate, true, 7);
+    ScanGateEngine(f, gate, true, 3);
+    ScanGateEngine(f, gate, false, 7);
+    CHECK(f.engine.GetState().position == 48);
+    for(uint32_t frame = 0; frame < 48; ++frame)
+    {
+        const float expected = frame >= 13 && frame < 30 ? 0.1f
+            : (frame >= 37 && frame < 47 ? 0.3f : 0.2f);
+        NEAR(f.engine.ReadSample(frame, 3), expected, 1e-6f);
+        for(size_t track = 0; track < config::kTrackCount; ++track)
+            if(track != 3)
+                NEAR(f.engine.ReadSample(frame, track), 0.0f, 0.0f);
+    }
+    CHECK(f.controls.pots[3] == 0.0f);
+}
+
+void QueuedGateSelectionCannotBypassLengthResetInhibition()
+{
+    Fixture f(2);
+    looper::GateRecorder gate;
+    gate.Select(0, TrackMode::Overwrite);
+    ScanGateEngine(f, gate, false, 7);
+    ScanGateEngine(f, gate, true, 10);
+    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
+    f.controls.length_down_held = true;
+    f.controls.length_down_pressed = true;
+    ScanGateEngine(f, gate, true, 1, 0.25f, 0.75f);
+    CHECK(f.engine.GetState().length_seconds == 1);
+    CHECK(!f.engine.GetState().recording);
+    f.controls.length_down_held = false;
+    f.controls.length_down_pressed = false;
+    gate.Select(1, TrackMode::Overdub);
+    ScanGateEngine(f, gate, true, 20, 0.25f, 0.75f);
+    CHECK(gate.Active().track == 0);
+    CHECK(gate.Armed().track == 1);
+    CHECK(!f.engine.GetState().recording);
+    for(uint32_t frame = 0; frame < 21; ++frame)
+        for(size_t track = 0; track < config::kTrackCount; ++track)
+            NEAR(f.engine.ReadSample(frame, track), 0.0f, 0.0f);
+    ScanGateEngine(f, gate, false, 6, 0.25f, 0.75f);
+    CHECK(!f.engine.GetState().recording);
+    ScanGateEngine(f, gate, false, 1, 0.25f, 0.75f);
+    CHECK(!gate.GateHeld());
+    ScanGateEngine(f, gate, true, 6, 0.25f, 0.75f);
+    CHECK(!f.engine.GetState().recording);
+    const uint32_t fresh_frame = f.engine.GetState().position;
+    ScanGateEngine(f, gate, true, 1, 0.25f, 0.75f);
+    CHECK(f.engine.GetState().modes[0] == TrackMode::Playback);
+    CHECK(f.engine.GetState().modes[1] == TrackMode::Overdub);
+    NEAR(f.engine.ReadSample(fresh_frame, 0), 0.0f, 0.0f);
+    NEAR(f.engine.ReadSample(fresh_frame, 1), 0.25f, 1e-7f);
+}
+
 void StartupIsLogicalAndBounded()
 {
     Fixture f;
@@ -453,17 +679,21 @@ void OverwriteMonitorRampsIndependentlyOfCapture()
     f.controls.overwrite[0] = true;
     f.Apply();
     const float first = f.Process(0.1f, 0.05f);
+    NEAR(f.engine.LoopMix(), 0.8f * 0.4f, 1e-6f);
     NEAR(first / f.engine.GetState().duck_gain,
          config::kMasterGain * (0.1f + 0.05f + 0.8f * 0.4f), 2e-6f);
     const float settled = f.Run(4, 0.1f, 0.05f);
+    NEAR(f.engine.LoopMix(), 0.0f, 0.0f);
     NEAR(settled, config::kMasterGain * 0.15f * config::kDuckGain, 2e-6f);
     f.controls.overwrite[0] = false;
     f.Apply();
     const float released = f.Process(0.1f, 0.05f);
+    NEAR(f.engine.LoopMix(), 0.2f * 0.4f, 1e-6f);
     NEAR(released / f.engine.GetState().duck_gain,
          config::kMasterGain * (0.15f + 0.2f * 0.4f), 2e-6f);
     NEAR(f.engine.ReadSample(105, 0), 0.4f, 1e-6f);
     const float recovered = f.Run(4, 0.1f, 0.05f);
+    NEAR(f.engine.LoopMix(), 0.4f, 1e-6f);
     NEAR(recovered / f.engine.GetState().duck_gain,
          config::kMasterGain * 0.55f, 2e-6f);
 }
@@ -790,6 +1020,115 @@ void PlaybackActivityHasImmediateAttackReleaseAndReset()
         CHECK(level == 0.0f);
 }
 
+void IoLevelMeterTracksAbsolutePeaksAndPreservesHeadroom()
+{
+    looper::LevelMeter meter(1000.0f);
+    CHECK(meter.Value() == 0.0f);
+    CHECK(meter.Process(0.0f) == 0.0f);
+    NEAR(meter.Process(-0.25f), 0.25f, 0.0f);
+    NEAR(meter.Value(), 0.25f, 0.0f);
+    NEAR(meter.Process(0.5f), 0.5f, 0.0f);
+    NEAR(meter.Process(-0.9f), 0.9f, 0.0f);
+    NEAR(meter.Process(1.5f), 1.5f, 0.0f);
+    NEAR(meter.Value(), 1.5f, 0.0f);
+    meter.Clear();
+    CHECK(meter.Value() == 0.0f);
+    CHECK(meter.Process(0.0f) == 0.0f);
+    NEAR(meter.Process(-0.2f), 0.2f, 0.0f);
+}
+
+void LoopMixExcludesLiveInputAndFreshRecordedMaterial()
+{
+    Fixture f;
+    CHECK(f.engine.LoopMix() == 0.0f);
+    f.Arm();
+    f.controls.pots.fill(1.0f);
+    f.Apply();
+    NEAR(f.Process(0.3f, 0.1f), 0.2f, 1e-7f);
+    CHECK(f.engine.LoopMix() == 0.0f);
+    f.controls.overdub[0] = true;
+    f.Apply();
+    CHECK(f.Run(999, 0.2f, 0.7f) > 0.0f);
+    CHECK(f.engine.GetState().position == 0);
+    CHECK(f.engine.LoopMix() == 0.0f);
+    f.Process(0.2f, 0.7f);
+    CHECK(f.engine.LoopMix() == 0.0f);
+    f.Process(0.8f, -0.3f);
+    NEAR(f.engine.LoopMix(), 0.2f, 1e-6f);
+    NEAR(f.engine.ReadSample(1, 0), 1.0f, 1e-6f);
+}
+
+void LoopMixIsTheSignedPotWeightedSumBeforeOutputGains()
+{
+    Fixture f(2);
+    f.Arm();
+    f.Run(2000);
+    for(uint32_t frame = 0; frame < 2000; ++frame)
+    {
+        f.Raw(frame, 0) = 0.6f;
+        f.Raw(frame, 1) = -0.4f;
+        f.Raw(frame, 2) = 0.2f;
+        f.Raw(frame, 3) = -0.1f;
+    }
+    f.controls.pots.fill(1.0f);
+    f.Apply();
+    NEAR(f.Run(120), 0.15f, 1e-6f);
+    NEAR(f.engine.LoopMix(), 0.3f, 1e-6f);
+    f.controls.pots[2] = 0.5025f; // Quadratic taper gives one-quarter gain.
+    f.Apply();
+    f.Run(200, 0.8f, -0.2f);
+    NEAR(f.engine.LoopMix(), 0.15f, 1e-6f);
+    f.Process(-4.0f, 3.0f);
+    NEAR(f.engine.LoopMix(), 0.15f, 1e-6f);
+    NEAR(f.Process(10.0f, 10.0f), 1.0f, 0.0f);
+    NEAR(f.engine.LoopMix(), 0.15f, 1e-6f);
+    f.controls.overdub[7] = true;
+    f.Apply();
+    NEAR(f.Run(5), 0.075f * config::kDuckGain, 1e-6f);
+    NEAR(f.engine.LoopMix(), 0.15f, 1e-6f);
+    f.controls.length_down_held = true;
+    f.controls.length_down_pressed = true;
+    f.Apply();
+    CHECK(f.engine.GetState().length_seconds == 1);
+    CHECK(f.engine.LoopMix() == 0.0f);
+}
+
+void MutedLoopMixIsSilentWhileTrackActivityPersists()
+{
+    Fixture f;
+    f.Prime(4, -0.5f);
+    f.Apply();
+    CHECK(f.Run(120) == 0.0f);
+    CHECK(f.engine.LoopMix() == 0.0f);
+    NEAR(f.engine.GetState().playback_levels[4], 0.5f, 1e-7f);
+    f.controls.pots[4] = 1.0f;
+    f.Apply();
+    NEAR(f.Run(120), -0.25f, 1e-7f);
+    NEAR(f.engine.LoopMix(), -0.5f, 1e-7f);
+    f.controls.pots[4] = 0.0f;
+    f.Apply();
+    CHECK(f.Run(200) == 0.0f);
+    CHECK(f.engine.LoopMix() == 0.0f);
+    NEAR(f.engine.GetState().playback_levels[4], 0.5f, 1e-7f);
+}
+
+void IoLevelMeterReleaseUsesRealTimeAndReachesExactSilence()
+{
+    for(unsigned sample_rate : {1000U, 2000U})
+    {
+        looper::LevelMeter meter(static_cast<float>(sample_rate));
+        meter.Process(-0.75f);
+        const auto release_samples = static_cast<unsigned>(
+            config::kIoMeterReleaseSeconds * sample_rate + 0.5f);
+        for(unsigned sample = 0; sample < release_samples; ++sample)
+            meter.Process(0.0f);
+        NEAR(meter.Value(), 0.75f / std::exp(1.0f), 6e-6f);
+        for(unsigned sample = 0; sample < release_samples * 14; ++sample)
+            meter.Process(0.0f);
+        CHECK(meter.Value() == 0.0f);
+    }
+}
+
 void LedCentersAndMidpointsMatchSelectedProfile()
 {
     constexpr uint32_t length = 16000;
@@ -891,6 +1230,9 @@ looper::UiSnapshot SnapshotForEpoch(uint32_t epoch)
     for(size_t track = 0; track < snapshot.track_pwm.size(); ++track)
         snapshot.track_pwm[track] = (epoch * static_cast<uint32_t>(track + 3))
                                    ^ (0x12345678U + static_cast<uint32_t>(track));
+    snapshot.recording_level = (epoch * 17U) & 0xffffU;
+    snapshot.loop_mix_level = (epoch * 29U + 12345U) & 0xffffU;
+    snapshot.armed_mode_bits = (epoch * 43U) ^ 0xa5a5U;
     return snapshot;
 }
 
@@ -904,7 +1246,10 @@ bool IsCoherent(const looper::UiSnapshot& actual)
            && actual.callback_count == expected.callback_count
            && actual.deadline_misses == expected.deadline_misses
            && actual.benchmark_phase == expected.benchmark_phase
-           && actual.track_pwm == expected.track_pwm;
+           && actual.track_pwm == expected.track_pwm
+           && actual.recording_level == expected.recording_level
+           && actual.loop_mix_level == expected.loop_mix_level
+           && actual.armed_mode_bits == expected.armed_mode_bits;
 }
 
 void UiSnapshotsRemainCoherentUnderConcurrentPublication()
@@ -956,6 +1301,12 @@ struct TestCase
 int main()
 {
     const TestCase cases[] = {
+        {"gate startup requires stable low before recording", GateRequiresAStableLowBeforeItsFirstRecordingRise},
+        {"gate rejects short pulses and retains held-state glitches", GateRejectsShortPulsesAndRetainsHoldsAcrossLowGlitches},
+        {"gate latches track and mode at the recognized rise", GateSelectionIsLatchedAtTheRecognizedRisingEdge},
+        {"gate validates selection and preserves other controls", GateIgnoresInvalidSelectionsAndPreservesNonRecordingControls},
+        {"gate captures one track at full overwrite/overdub gain", GateCapturesOnlyTheSelectedTrackAtFullRecordingGain},
+        {"queued gate selection cannot bypass reset inhibition", QueuedGateSelectionCannotBypassLengthResetInhibition},
         {"recording key requires a stable boot release", RecordingKeyRequiresAFullBootRelease},
         {"recording key retains a hold across release bounce", RecordingKeyIgnoresReleaseGlitchesWhileHeld},
         {"recording key rejects sub-debounce presses", RecordingKeyRejectsShortPresses},
@@ -982,6 +1333,11 @@ int main()
         {"playback activity excludes live input and fresh capture", PlaybackActivityIgnoresLiveInputAndFreshCapture},
         {"playback activity is independent of pots and ducking", PlaybackActivityIsIndependentOfPotsAndDucking},
         {"playback activity attack, release, isolation and reset", PlaybackActivityHasImmediateAttackReleaseAndReset},
+        {"I/O meter absolute peaks, headroom and clearing", IoLevelMeterTracksAbsolutePeaksAndPreservesHeadroom},
+        {"I/O meter timed release and exact silence", IoLevelMeterReleaseUsesRealTimeAndReachesExactSilence},
+        {"loop mix excludes live input and fresh capture", LoopMixExcludesLiveInputAndFreshRecordedMaterial},
+        {"loop mix signed sum precedes master, clip and duck", LoopMixIsTheSignedPotWeightedSumBeforeOutputGains},
+        {"muted loop mix stays silent with track activity", MutedLoopMixIsSilentWhileTrackActivityPersists},
         {"LED centers, midpoints and perimeter wrap", LedCentersAndMidpointsMatchSelectedProfile},
         {"LED normalization, locality and continuity", LedProfileIsLocalNormalizedAndContinuous},
         {"raw PWM preserves LED neighbors and blend", RawLedPwmPreservesTheThreeLampBlend},
