@@ -52,7 +52,7 @@ Musical and timing defaults are collected in [`src/config.h`](src/config.h). The
 | Setting | Default |
 | --- | --- |
 | Audio / storage | 48 kHz, 32-bit float; 48-frame blocks (1 ms) |
-| Common duration | 1–30 seconds; starts at 10 seconds |
+| Common duration | 1–30 seconds; starts at 4 seconds |
 | Gate control | Seven-scan HIGH/LOW debounce at 1 kHz; starts unarmed and requires initial LOW |
 | Recording and both direct-monitor gains | 1.0 |
 | Pot response | 0.005 lower dead zone, quadratic taper, 10 ms smoothing |
@@ -103,7 +103,7 @@ make flash                 # builds, then programs through DFU
 
 ## On-target status
 
-The OLED top line shows loop length and the pending selection, for example `10s ARM 3W` or `10s UNARMED`. `GATE` indicates an active debounced HIGH input; `WAIT` means open the switch once before a new recording can start. The track-mode row shows actual capture (`-`, `W`, or `D`); a HIGH indication alone does not mean recording is active. The screen also shows `CLIP` and two peak meters: `REC IN` and `LOOPS`. `REC IN` follows the recording source after recording gain. `LOOPS` follows the signed sum of the eight loop tracks after their volume pots and audition fades, before either live input is added and before master gain, output protection, or ducking. The logarithmic bars span −60 to 0 dBFS with immediate attack and a 300 ms exponential release time constant. The instrument title and CPU percentage are omitted from the screen.
+The OLED top line shows loop length and the pending selection, for example `4s ARM 3W` or `4s UNARMED`. `GATE` indicates an active debounced HIGH input; `WAIT` means open the switch once before a new recording can start. The track-mode row shows actual capture (`-`, `W`, or `D`); a HIGH indication alone does not mean recording is active. The screen also shows `CLIP` and two peak meters: `REC IN` and `LOOPS`. `REC IN` follows the recording source after recording gain. `LOOPS` follows the signed sum of the eight loop tracks after their volume pots and audition fades, before either live input is added and before master gain, output protection, or ducking. The logarithmic bars span −60 to 0 dBFS with immediate attack and a 300 ms exponential release time constant. The instrument title and CPU percentage are omitted from the screen.
 
 Maximum callback timing remains available through ST-Link without occupying display space:
 
