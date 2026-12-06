@@ -1,0 +1,45 @@
+Deliberately injected UiMailbox::Read rejection in a temporary source copy.
+Expected nonzero exit; actual exit: 1.
+Elapsed: 5.196 seconds (five-second driver deadline).
+No repository implementation was modified by fault injection.
+
+PASS gate startup requires stable low before recording
+PASS gate rejects short pulses and retains held-state glitches
+PASS gate latches track and mode at the recognized rise
+PASS gate validates selection and preserves other controls
+PASS gate captures one track at full overwrite/overdub gain
+PASS queued gate selection cannot bypass reset inhibition
+PASS selection key requires a stable boot release
+PASS selection key retains its state across release bounce
+PASS selection key rejects sub-debounce presses
+PASS logical bounded initialization and direct monitoring
+PASS independent boot-key release inhibition
+PASS shared silent timeline and exact wrap
+PASS partial overwrite and immediate capture release
+PASS additive overdubbing across laps
+PASS unclamped internal float headroom
+PASS overwrite held across multiple laps
+PASS mixed track modes and overwrite precedence
+PASS overdub old-sample monitor compensation
+PASS overwrite audition ramp separate from capture
+PASS quadratic pot taper and exact endpoints
+PASS storage independent of pots and ducking
+PASS single global duck and interrupted linear ramps
+PASS clamp-before-duck and readable clipping hold
+PASS length reset, direct monitoring and held-key inhibition
+PASS per-key rather than per-track reset inhibition
+PASS shrink/expand and first-lap recording survival
+PASS length boundaries and simultaneous-button no-ops
+PASS playback activity excludes live input and fresh capture
+PASS playback activity is independent of pots and ducking
+PASS playback activity attack, release, isolation and reset
+PASS I/O meter absolute peaks, headroom and clearing
+PASS I/O meter timed release and exact silence
+PASS loop mix excludes live input and fresh capture
+PASS loop mix signed sum precedes master, clip and duck
+PASS muted loop mix stays silent with track activity
+PASS LED centers, midpoints and perimeter wrap
+PASS LED normalization, locality and continuity
+PASS raw PWM preserves LED neighbors and blend
+38/39 host acceptance checks passed
+FAIL coherent concurrent UI snapshots: line 1220: snapshot publication timed out after five seconds

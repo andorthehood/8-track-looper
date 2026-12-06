@@ -18,7 +18,7 @@ The gate requires seven consistent 1 kHz scans for both HIGH and LOW transitions
 
 An actual duration change clears the loops and stops capture. A gate held HIGH through that reset is inhibited until a debounced LOW and a new HIGH. Simultaneous SW1/SW2 holds are ignored; an unchanged duration request is a complete no-op.
 
-This keyboard-selection/gate-capture interaction replaces the original specification v0.3's momentary keyboard capture. The audio storage, monitoring, mixing, and ducking rules remain the same.
+The [current specification](docs/specification.md) defines the complete control, audio, and display behavior.
 
 - **Left input:** recorded source, always directly monitored.
 - **Right input:** always monitored, never written into the loops.
@@ -30,7 +30,7 @@ The 16 key LEDs show only the moving read head: B1…B8, A8…A1. The symmetric 
 
 The eight LEDs above the pots show each track's playback activity at the current read head, **independently of pot volume**, master gain, and output ducking. A muted track still shows activity. These are signal-level indicators, not markers that a buffer contains audio: silent regions remain dark. They follow the track's monitored sample before its volume gain, so overwrite monitoring fades them down and freshly captured input is excluded until it becomes existing material on a later lap. Their envelope rises immediately, decays with a 150 ms time constant, and maps linearly to raw PWM, reaching full brightness at a pre-pot peak of 0.25. The playhead dot is unaffected by these indicators.
 
-The first hardware audition found that libDaisy's gamma-corrected `SetLed(float)` made the neighbouring LEDs too faint. The display now maps each logical weight directly to rounded 12-bit PWM with `SetLedRaw`, changing the initial API choice in specification section 9.3. The B-spline profile is unchanged: at an LED centre the requested weights are 12.5%, 75%, 12.5% (PWM counts 512, 3071, 512), and halfway between centres they are 0%, 50%, 50% (0, 2048, 2048). No gamma curve is added; actual optical brightness still depends on the LEDs and viewing conditions.
+The playhead maps its B-spline weights directly to rounded 12-bit PWM with `SetLedRaw`: at an LED centre the weights are 12.5%, 75%, 12.5% (counts 512, 3071, 512), and halfway between centres they are 0%, 50%, 50% (0, 2048, 2048). No gamma curve is added.
 
 **Input normalization:** the official Field Rev4 schematic shows the left input normalled to the right. With only the left jack connected, the same source may therefore reach both monitored ADC streams. The firmware preserves both routes and does not infer cable insertion. Use independent sources on both inputs, including a silent source where needed, to check recording isolation. Verify applicability to the actual board revision.
 
@@ -45,9 +45,9 @@ GATE OUT sleeve -------------------------- GATE IN sleeve
 
 Opening the contact leaves the gate input LOW; closing it carries the output HIGH to the input. Do not wire the switch from the driven output tip to its sleeve: that shorts the output instead of making this series connection. The [Field Rev4 schematic, sheet 2](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/field/daisy_field_schematic_rev4.pdf) shows the output buffer, input pulldown, and inverting input stage. The SDK's `GateIn::State()` compensates for that inversion. The buffered output is nominally about **5 V HIGH** on this reference circuit; the connected unit's board revision and actual jack voltage have not been independently measured.
 
-## First-audition defaults
+## Defaults
 
-Musical and timing defaults are collected in [`src/config.h`](src/config.h). These include specification v0.3's provisional choices and the later display/gate-control defaults; they are tuning starting points rather than claims that every value was individually selected by the user.
+Musical and timing defaults are collected in [`src/config.h`](src/config.h).
 
 | Setting | Default |
 | --- | --- |
@@ -65,7 +65,7 @@ Musical and timing defaults are collected in [`src/config.h`](src/config.h). The
 
 Writing occurs at the current shared sample position before the position advances. Overwrite stores the new input; overdub stores `old + input`, with no averaging, decay, or storage clipping. Pots affect playback only.
 
-The first-build recording-monitor policy keeps new input audible through its direct monitor once: an overwriting track fades its old material toward silence, while an overdubbing track plays the **old sample before this frame's addition**. Old material from previous laps remains available. The monitor fade never extends the recording gate beyond release. Arbitrary punch boundaries and loop joins can still produce discontinuities; this version does not rewrite surrounding samples or promise click-free splices.
+New input is audible through its direct monitor once: an overwriting track fades its old material toward silence, while an overdubbing track plays the **old sample before this frame's addition**. Old material from previous laps remains available. The monitor fade never extends the recording gate beyond release. Arbitrary punch boundaries and loop joins can still produce discontinuities; this version does not rewrite surrounding samples or promise click-free splices.
 
 Storage is interleaved as eight adjacent float samples per frame, aligned in external SDRAM. The full 30-second allocation is **46,080,000 bytes** of the linker's 67,108,864-byte SDRAM region. A sequential initialization frontier clears each frame immediately before its first access after a reset, so large clears never suspend the audio callback or erase fresh recordings later.
 
@@ -86,13 +86,12 @@ make build_libs -j4
 make -j4
 ```
 
-Dependency: **libDaisy v9.0.0**, commit `08087203debc646d3710ec8caa35bac6cf20ab5e`. No DaisySP dependency is needed. After changing libDaisy, clean and rebuild both the library and application.
+Dependency: **libDaisy v9.0.0**, commit `08087203debc646d3710ec8caa35bac6cf20ab5e`. No DaisySP dependency is needed. Rebuild the library after changing it; the application relinks when its archive changes. Changing library build options may also require cleaning its objects.
 
 Firmware is generated as `build/eight_track_looper.bin`, `.elf`, and `.hex`. For the connected ST-Link SWD debugger, program through OpenOCD:
 
 ```sh
-make -j4
-make program
+make program              # builds, then programs through SWD
 ```
 
 USB DFU is an alternative through the Seed's own USB port. Hold the Seed's BOOT button, press and release RESET, then release BOOT. Confirm STM32 DFU is visible with `dfu-util -l`, then run:
@@ -142,6 +141,6 @@ The Makefile tracks the benchmark option and rebuilds the affected object when i
 
 ## Sources and implementation
 
-The complete handoff is preserved in [`docs/specification-v0.3.md`](docs/specification-v0.3.md). The pure loop engine and LED profile can be tested without hardware; Field mappings live separately in [`src/field_mapping.h`](src/field_mapping.h).
+The authoritative behavior is in [`docs/specification.md`](docs/specification.md), with current checks in [`docs/validation.md`](docs/validation.md). The pure loop engine and LED profile can be tested without hardware; Field mappings live in [`src/field_mapping.h`](src/field_mapping.h), and foreground LED/OLED rendering lives in [`src/field_ui.cpp`](src/field_ui.cpp).
 
 Hardware mapping follows the [Field databrief](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/field/field_databrief-3-13.pdf), [official Field sampler](https://github.com/daisyaudio/DaisyExamples/blob/master/field/sampler/sampler.cpp), and pinned libDaisy sources. The [Rev4 schematic](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/field/daisy_field_schematic_rev4.pdf) documents input normalization. The firmware uses the LED driver's raw PWM interface to bypass its gamma table.

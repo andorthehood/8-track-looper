@@ -7,7 +7,7 @@ namespace looper
 {
 namespace config
 {
-// First-audition defaults from specification v0.3. Keep musical tuning here.
+// Current instrument defaults; keep musical tuning and control timing here.
 constexpr std::size_t kTrackCount = 8;
 constexpr std::uint32_t kSampleRate = 48000;
 constexpr std::uint32_t kBlockSize = 48;

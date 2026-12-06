@@ -29,7 +29,7 @@ void Engine::LinearRamp::Reset(float next)
 
 void Engine::LinearRamp::Retarget(float next, uint32_t samples)
 {
-    // Stable targets do not restart ramps when more recording keys are pressed.
+    // Stable targets do not restart ramps when effective capture requests change.
     if(next == target)
         return;
     target = next;
@@ -78,8 +78,8 @@ Engine::Engine(float* interleaved_samples,
                                   * config::kMaxLengthSeconds);
     (void)capacity_frames;
 
-    // libDaisy's keyboard history can initially look pressed. Require each key
-    // to be observed released before accepting its first recording hold.
+    // Require each effective capture request to be observed inactive before its
+    // first hold. The controller handles physical key and gate debouncing.
     overwrite_inhibited_.fill(true);
     overdub_inhibited_.fill(true);
     modes_.fill(TrackMode::Playback);
@@ -99,6 +99,7 @@ void Engine::ChangeLength(uint32_t seconds, const Controls& controls)
         // Empty loops need no monitor fade. The global duck retains its current
         // value and is retargeted after effective recording activity is resolved.
         audition_[track].Reset(1.0f);
+        // A held request must be released before it can record after this reset.
         overwrite_inhibited_[track] = controls.overwrite[track];
         overdub_inhibited_[track] = controls.overdub[track];
     }

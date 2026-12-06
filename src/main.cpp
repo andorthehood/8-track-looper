@@ -1,18 +1,17 @@
 #include "config.h"
 #include "engine.h"
 #include "field_mapping.h"
+#include "field_ui.h"
 #include "gate_recorder.h"
 #include "led_profile.h"
 #include "level_meter.h"
-#include "recording_key.h"
+#include "selection_key.h"
 #include "ui_mailbox.h"
 
 #include "daisy_field.h"
 
 #include <atomic>
 #include <array>
-#include <cmath>
-#include <cstdio>
 
 // Non-cached status window for non-halting SWD reads; no DMA or audio samples
 // use this region. UI synchronization separately uses the atomic mailbox.
@@ -43,11 +42,12 @@ volatile std::uint32_t DTCM_MEM_SECTION looper_debug_request;
 namespace
 {
 daisy::DaisyField hw;
+looper::FieldUi field_ui(hw);
 alignas(32) float DSY_SDRAM_BSS samples[looper::config::kMaxFrames
                                       * looper::config::kTrackCount];
 looper::Engine* engine = nullptr;
 looper::UiMailbox mailbox;
-std::array<looper::RecordingKey, 16> recording_keys;
+std::array<looper::SelectionKeyLatch, 16> selection_keys;
 looper::GateRecorder gate_recorder;
 std::array<looper::LevelMeter, 2> io_meters;
 std::atomic<std::uint32_t> led_updates{0};
@@ -60,14 +60,15 @@ std::uint32_t tick_hz = 0;
 
 looper::Controls ReadControls()
 {
-    hw.ProcessAllControls();
+    // ADC DMA supplies raw pot values independently; the engine owns smoothing.
+    hw.ProcessDigitalControls();
     std::array<bool, 16> key_pressed{};
-    for(std::size_t key = 0; key < recording_keys.size(); ++key)
+    for(std::size_t key = 0; key < selection_keys.size(); ++key)
     {
-        const bool was_held = recording_keys[key].Held();
-        recording_keys[key].Update(hw.KeyboardRisingEdge(key),
+        const bool was_held = selection_keys[key].Held();
+        selection_keys[key].Update(hw.KeyboardRisingEdge(key),
                                    hw.KeyboardFallingEdge(key));
-        key_pressed[key] = !was_held && recording_keys[key].Held();
+        key_pressed[key] = !was_held && selection_keys[key].Held();
     }
     // At most one new selection per scan; lowest track wins simultaneous keys,
     // and overwrite takes precedence over overdub for that same track.
@@ -186,14 +187,10 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
     };
     snapshot.recording_level = encode_level(io_meters[0].Value());
     snapshot.loop_mix_level = encode_level(io_meters[1].Value());
-    snapshot.callback_count = callback_count;
-    snapshot.benchmark_phase = phase;
 
     // Publish before the final timing sample, so the recorded interval includes
-    // controls, engine work, and coherent UI publication. Timing fields describe
-    // the previous callback; no time-consuming operations follow this sample.
-    snapshot.max_callback_ticks = maximum_ticks;
-    snapshot.deadline_misses = deadline_misses;
+    // controls, engine work, and coherent UI publication. Debug timing below
+    // describes the previous callback.
     mailbox.Publish(snapshot);
     // One-shot probe captures remain stable across slow USB/SWD reads. The
     // debugger requests a fresh copy; the ISR never waits for the debugger.
@@ -226,88 +223,6 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
     if(elapsed >= ticks_per_block)
         ++deadline_misses;
 }
-
-void UpdateLeds(const looper::UiSnapshot& state)
-{
-    const auto weights = looper::LedWeights(state.position, state.length_frames);
-    hw.led_driver.SetAllTo(0.0f);
-    for(std::size_t i = 0; i < weights.size(); ++i)
-        hw.led_driver.SetLedRaw(looper::field_mapping::kLedPath[i],
-                               looper::LedPwm(weights[i]));
-    for(std::size_t track = 0; track < looper::config::kTrackCount; ++track)
-        hw.led_driver.SetLedRaw(looper::field_mapping::kPotLeds[track],
-                               state.track_pwm[track]);
-    hw.led_driver.SwapBuffersAndTransmit();
-}
-
-void Text(std::uint8_t y, const char* text)
-{
-    hw.display.SetCursor(0, y);
-    hw.display.WriteString(text, Font_6x8, true);
-}
-
-void LevelBar(std::uint8_t y, const char* label, std::uint32_t encoded_level)
-{
-    Text(y + 1, label);
-    const float peak = static_cast<float>(encoded_level) / 65535.0f;
-    float fill = 0.0f;
-    if(peak > 0.0f)
-        fill = (20.0f * std::log10(peak) - looper::config::kIoMeterFloorDb)
-               / -looper::config::kIoMeterFloorDb;
-    fill = fill < 0.0f ? 0.0f : (fill > 1.0f ? 1.0f : fill);
-    const auto width = static_cast<std::uint8_t>(fill * 84.0f + 0.5f);
-    hw.display.DrawRect(42, y, 127, y + 9, true, false);
-    if(width != 0)
-        hw.display.DrawRect(43, y + 1, 42 + width, y + 8, true, true);
-}
-
-void UpdateOled(const looper::UiSnapshot& state)
-{
-    char line[24];
-    hw.display.Fill(false);
-    const auto seconds = static_cast<unsigned long>(
-        state.length_frames / looper::config::kSampleRate);
-    std::snprintf(line, sizeof(line), "%lus UNARMED", seconds);
-    for(unsigned track = 0; track < looper::config::kTrackCount; ++track)
-    {
-        const auto mode = (state.armed_mode_bits >> (track * 2)) & 3u;
-        if(mode != 0)
-        {
-            std::snprintf(line, sizeof(line), "%lus ARM %u%c", seconds, track + 1,
-                          mode == 1 ? 'W' : 'D');
-            break;
-        }
-    }
-    Text(0, line);
-    if(state.flags & 1u)
-    {
-        hw.display.SetCursor(104, 0);
-        hw.display.WriteString("CLIP", Font_6x8, true);
-    }
-#if LOOPER_BENCHMARK
-    hw.display.SetCursor(72, 0);
-    hw.display.WriteString("TEST", Font_6x8, true);
-#else
-    if(state.flags & 2u)
-    {
-        hw.display.SetCursor(72, 0);
-        hw.display.WriteString((state.flags & 4u) ? "WAIT" : "GATE", Font_6x8, true);
-    }
-#endif
-    Text(12, "1 2 3 4 5 6 7 8");
-    for(unsigned track = 0; track < looper::config::kTrackCount; ++track)
-    {
-        const auto mode = (state.mode_bits >> (track * 2)) & 3u;
-        line[track * 2] = mode == 1 ? 'W' : mode == 2 ? 'D' : '-';
-        line[track * 2 + 1] = ' ';
-    }
-    line[16] = '\0';
-    Text(22, line);
-    LevelBar(36, "REC IN", state.recording_level);
-    LevelBar(52, "LOOPS", state.loop_mix_level);
-    hw.display.Update();
-}
-
 
 }
 
@@ -351,15 +266,14 @@ int main()
         if(now - led_time >= 1000 / looper::config::kLedUpdateHz)
         {
             led_time = now;
-            UpdateLeds(state);
+            field_ui.UpdateLeds(state);
             led_updates.fetch_add(1, std::memory_order_relaxed);
         }
         if(now - oled_time >= 1000 / looper::config::kOledUpdateHz)
         {
             oled_time = now;
-            UpdateOled(state);
+            field_ui.UpdateOled(state, LOOPER_BENCHMARK != 0);
             oled_updates.fetch_add(1, std::memory_order_relaxed);
         }
-
     }
 }

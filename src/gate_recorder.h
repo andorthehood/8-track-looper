@@ -16,7 +16,7 @@ struct RecordingSelection
 };
 
 // Converts a latched selection and a mechanical record gate into the engine's
-// existing momentary holds. UpdateGate is called once per 1 kHz control scan.
+// effective capture requests. UpdateGate is called once per 1 kHz control scan.
 class GateRecorder
 {
   public:
@@ -59,7 +59,7 @@ class GateRecorder
         {
             // Selection changes during this hold only prepare the next rise.
             // Never interrupt the active hold: the engine relies on its stable
-            // key state to inhibit recording through a loop-length reset.
+            // capture-request state to inhibit recording through a length reset.
             active_ = armed_;
         }
     }

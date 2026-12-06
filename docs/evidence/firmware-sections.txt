@@ -1,14 +1,14 @@
 build/eight_track_looper.elf  :
 section                   size         addr
 .isr_vector                664    134217728
-.text                   109452    134218400
-.ARM.extab                   0    134327852
-.exidx                       8    134327852
+.text                   112492    134218400
+.ARM.extab                   0    134330892
+.exidx                       8    134330892
 .ARM.attributes             46            0
-.init_array                 52    134327860
-.fini_array                  4    134327912
+.init_array                 52    134330900
+.fini_array                  4    134330952
 .data                     1028    603979776
-.bss                     53592    603980808
+.bss                     53648    603980808
 .dtcmram_bss                64    536870912
 .sram1_bss               17224    805306368
 .sdram_bss            46080000   3221225472
@@ -16,17 +16,17 @@ section                   size         addr
 .qspiflash_text              0   2415919104
 .qspiflash_data              0   2415919104
 .qspiflash_bss               0   2415919104
-.heap                        0    604034400
-.reserved_for_stack          0    604034400
-.debug_info             839509            0
-.debug_abbrev            76563            0
-.debug_aranges           12184            0
-.debug_ranges            67064            0
-.debug_line             362769            0
-.debug_str              134672            0
+.heap                        0    604034456
+.reserved_for_stack          0    604034456
+.debug_info             898531            0
+.debug_abbrev            80376            0
+.debug_aranges           12256            0
+.debug_ranges            69360            0
+.debug_line             368915            0
+.debug_str              138781            0
 .comment                    73            0
-.debug_frame             45160            0
-.debug_loc              407849            0
+.debug_frame             45680            0
+.debug_loc              417678            0
 .stab                      204            0
 .stabstr                   441            0
-Total                 48208634
+Total                 48297537
