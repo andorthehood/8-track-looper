@@ -115,8 +115,9 @@ Five added regression groups reproduce the actual SDK history patterns and check
 boot bounce, transient release immunity, short-press rejection, uninterrupted
 capture, exact effective-release boundaries, and reset inhibition. Both normal
 and ASan/UBSan runs pass all 30 groups. The timing results and normal firmware
-capture above were repeated with this fix. Physical steady-hold audition awaits
-user confirmation; exhaustive key-by-key wiring checks remain listed below.
+capture above were repeated with this fix. The user confirmed that a recording
+key now stays steady while held after release and a fresh press. Exhaustive
+key-by-key wiring checks remain listed below.
 
 ## Still requiring physical acceptance checks
 
