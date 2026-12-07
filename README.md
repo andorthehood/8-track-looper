@@ -139,18 +139,7 @@ When using USB DFU instead, enter the bootloader manually and use `make BENCHMAR
 
 The Makefile tracks the benchmark option and rebuilds the affected objects and firmware artifacts when it changes. See [`docs/validation.md`](docs/validation.md) for the actual host, build, memory-map, and hardware measurement results, plus the outstanding physical acceptance checks. Successful programming and callback timing alone do not verify audio quality, control wiring, or the input-normalization behavior.
 
-The benchmark build also exposes a separate frozen metrics packet with per-phase callback counts, total ticks, maximum ticks, and display snapshot read/publication counts. It preserves the normal status packet's exported symbols and version. Metric accumulation and freezing happen after the application callback timing sample. Normal builds omit this extra packet and its instrumentation.
-
-For repeatable on-device trials, first save a known normal ELF outside `build/`, build the benchmark image, and run:
-
-```sh
-python3 tools/benchmark_field.py --elf build/eight_track_looper.elf --program \
-  --trials 3 --restore-elf /path/to/normal.elf --output /tmp/field-benchmark.json
-```
-
-This programs muted synthetic firmware, runs through the first lap and every stress phase, saves raw captures, and restores the supplied normal image even when a trial fails. Record the compiler, source revision, exact image hashes, and the same workload when comparing changes. The measured interval covers the application callback; SDK codec conversion and outer ISR work are outside it.
-
-Measured display scheduling results are in [the on-device comparison](docs/benchmarks/display-scheduling.md).
+The small due-only mailbox guard is measured in [the snapshot read comparison](docs/benchmarks/display-scheduling.md).
 
 ## Sources and implementation
 

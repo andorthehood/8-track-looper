@@ -3,7 +3,6 @@ $ make test
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp -o build/test_looper
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_controls.cpp ../src/engine.cpp -o build/test_controls
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_workload.cpp ../src/benchmark_workload.cpp -o build/test_workload
-c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_ui_schedule.cpp -o build/test_ui_schedule
 ./build/test_looper
 PASS gate startup requires stable low before recording
 PASS gate rejects short pulses and retains held-state glitches
@@ -59,25 +58,7 @@ PASS complete routing through engine reset and fresh capture
 PASS complete stress-workload phase boundaries
 PASS deterministic benchmark input across block boundaries
 2/2 benchmark-workload checks passed
-./build/test_ui_schedule
-6/6 UI schedule checks passed
 python3 -m unittest discover -s . -p 'test_*.py' -v
-test_capture_requires_stress_workload_and_deadline_margin (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_decodes_all_phase_counts_and_64_bit_tick_totals (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_rejects_bad_shape_word_types_and_range (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_rejects_incomplete_or_wrong_protocol_packets (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_rejects_inconsistent_timing_sums (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_rejects_invalid_publication_count (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_rejects_measurements_in_empty_or_future_phases (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_rejects_phase_total_mismatch (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_symbol_parser_requires_exact_four_aligned_addresses (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_unvisited_phases_have_no_mean (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_valid_capture_allows_small_counter_lag_between_windows (test_benchmark_reader.BenchmarkPacketTests) ... ok
-test_completed_trial_requires_the_common_phase_durations (test_benchmark_reader.BenchmarkRunnerTests) ... ok
-test_first_capture_can_retry_while_audio_initializes (test_benchmark_reader.BenchmarkRunnerTests) ... ok
-test_programmed_failure_still_restores_the_known_normal_image (test_benchmark_reader.BenchmarkRunnerTests) ... ok
-test_repeated_trials_require_programming_and_programming_requires_restore (test_benchmark_reader.BenchmarkRunnerTests) ... ok
-test_zero_initialized_window_retries_but_wrong_normal_image_fails (test_benchmark_reader.BenchmarkRunnerTests) ... ok
 test_decodes_timing_position_modes_and_packed_flags (test_status.DecodeStatusTests) ... ok
 test_normal_unarmed_capture_has_no_gate_or_benchmark_flags (test_status.DecodeStatusTests) ... ok
 test_rejects_incomplete_capture_and_uninitialized_clock (test_status.DecodeStatusTests) ... ok
@@ -89,6 +70,6 @@ test_transport_parser_keeps_tool_errors_separate_from_decoder (test_status.Statu
 test_watch_reader_resolves_elf_symbols_only_once (test_status.StatusTransportTests) ... ok
 
 ----------------------------------------------------------------------
-Ran 25 tests in 0.010s
+Ran 9 tests in 0.002s
 
 OK

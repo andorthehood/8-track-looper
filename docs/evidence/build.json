@@ -1,31 +1,31 @@
 {
   "description": "Validated source files and normal/benchmark images; hardware comparisons record raw captures separately",
-  "base_commit": "8a3569f590a8793c96e515c3b5d06e8f88f406ea",
+  "base_commit": "976fa0a19ec16b908ef6ccbcd39b2b6939dd4121",
   "libdaisy_commit": "08087203debc646d3710ec8caa35bac6cf20ab5e",
   "arm_compiler": "arm-none-eabi-gcc (GNU Arm Embedded Toolchain 10.3-2021.10) 10.3.1 20210824 (release)",
   "make": "GNU Make 3.81",
   "final_benchmark_enabled": false,
-  "normal_binary_sha256": "1d641c693cf5d1c61a75e512ee74915c5dc1ad10aebc637283e31af90b6cac0d",
-  "normal_elf_sha256": "db63d2d2dabc4a7ce5948cf704ca5836d8e73150d57c3e86ea679027d130154d",
+  "normal_binary_sha256": "e93a323b8ed731c3dbaba92c98e2afe9ed391212622e0934bff816f2a49d158a",
+  "normal_elf_sha256": "a4872419d15e0f7a59a586946701772b87f47de9c91e31bb2a06f18ca978b225",
   "build_checks": [
     {
       "benchmark_enabled": true,
-      "binary_sha256": "45610ca0c30a1e3bad4e9b42f28b655010f6a2ed56983886b26b1848aa079f39",
-      "elf_sha256": "a731260502b716a91ede149c8d7813c126d307be2a54e512a6be6fee4559d398"
+      "binary_sha256": "986ea23fc53b93f4064d3f5cfa3a92c2008ea75b4de39b38db898b2ffd29fff4",
+      "elf_sha256": "6b33db783bb85f5c24ffa6c268f8a7fd059737005e8939d3da6ac25a7d53d642"
     },
     {
       "benchmark_enabled": false,
-      "binary_sha256": "1d641c693cf5d1c61a75e512ee74915c5dc1ad10aebc637283e31af90b6cac0d",
-      "elf_sha256": "db63d2d2dabc4a7ce5948cf704ca5836d8e73150d57c3e86ea679027d130154d"
+      "binary_sha256": "e93a323b8ed731c3dbaba92c98e2afe9ed391212622e0934bff816f2a49d158a",
+      "elf_sha256": "a4872419d15e0f7a59a586946701772b87f47de9c91e31bb2a06f18ca978b225"
     }
   ],
   "source_sha256": {
     "Makefile": "142c5b365cf33bc87efffcf7f9970be2b556dc35e4a22281a66d1aa6f3b4b4ae",
-    "tests/Makefile": "0c4a02da8c7315e255846384986f42b3690b34e8c4a0bd5a837cb0f2e916b5bd",
+    "tests/Makefile": "ad1ae265b3826543acc4cd5e8c8af7c5fcaccd1da12893662bebe1c342379ed7",
     "src/benchmark_workload.h": "71ed4e6ec71d12f8fc5f8b14d29cde5b375b9313a83f71b705d22168a0d0f87c",
     "src/config.h": "a761a53a3904bb742b73f7c495470314c4bc638dde20f66634ab028fb61bbce2",
     "src/control_mapping.h": "125fbb375430cc702cc2689dacf0a2b59181b2ec5298034f74678055a3694fae",
-    "src/diagnostics.h": "07e0706ae043aef0a8c31cf99847444659fc480b79ad7cf37d6ef7425c73af52",
+    "src/diagnostics.h": "a5949d4a230c6f7e2454c413833b6131ec02778aab67918fbe7ca56779f545e3",
     "src/engine.h": "ab95e9d4f71a1361708fedad1d2d44650b27c36f3cb9278f57dd57e5df260db8",
     "src/field_mapping.h": "3a1843001e2671a30907c6c0f792c8d601a2b0a88375c434d8c1ed69c902e9b9",
     "src/field_ui.h": "be3c38d5516371f5b9e3a28cb72a1cbe8393bc686491a5779ecb301d04f6b28e",
@@ -35,28 +35,16 @@
     "src/level_meter.h": "809d5f52325ee14e9e5e6f33d87c3a10c3087d8b49efad31728376bf1a9b2c94",
     "src/selection_key.h": "865c5218f06fe1b9c0e5c4269ea2d44895ba60d649794ac83503a315e4ca4408",
     "src/ui_mailbox.h": "c5da70f5068aa473b1db90b211a5faa719464be425a0037a8fbc7fddc52d6e5b",
-    "src/ui_schedule.h": "dd6cd27017b1314ec395ad41ab2b08b0bf3dfe1ca2b1963093a7b1025b8bca0b",
     "src/benchmark_workload.cpp": "adaf1aa241c226f851e5ce98f0b396c91c5bfcd21b0a63a7cc247e58ee3f6bde",
-    "src/diagnostics.cpp": "2ee441a5f0628c62df27fd60ccf223eedb141ddf8fe94b677a982563b3083e63",
+    "src/diagnostics.cpp": "feb46fcadae4c5b4db439eff73376184c197f875445aad8e17d8a58994d4a793",
     "src/engine.cpp": "a3b37ad721ce72bdaec676776b3a7038256dc5ba590adfd407193f9b8174b625",
     "src/field_ui.cpp": "7ded7d484668c63ac9f2c329d450e6a36bbb8aebc11e9708a481b2ca0c8765cb",
     "src/led_profile.cpp": "e995c6ce4d36278ee6c8c752f43e327b4962acd714df9cafbccfcd86a9006c90",
-    "src/main.cpp": "c73c4e6aaba53d6b6b046903dc52806df5a624a30728cafb38fcb17930410066",
+    "src/main.cpp": "dcec25860bf958121c37ea569ffbbe6345986c1f20dcd273aee9e3bdce340052",
     "tests/test_controls.cpp": "f35284e2a78ac94062e3475c98642defa39cfd7363bf976581e10ccacbb6401a",
     "tests/test_looper.cpp": "76dbf7e6f95362e767a8c3a8f0fc2ac0944214aec2cdc62fc573e3b85f379f38",
-    "tests/test_ui_schedule.cpp": "220c2a9f5eb4dccfabdd7eab0b9d53e720ba6baf6d1167d4688813405fb6398f",
     "tests/test_workload.cpp": "a2f373ecf7b3c4df7e280ab7f000fafead5941b15b131b12753e14aad870a24d",
-    "tests/test_benchmark_reader.py": "dc00e2dec56d5fcbd1c9319259c5b5d344231e1285a18733404db36a02386f27",
     "tests/test_status.py": "e89fbdc3e064663b06179ee520674d329e0ce66735e8af7317f7d25972ed1aeb",
-    "tools/benchmark_field.py": "c6b52309a37f6d73fea72d5fc35cfafd7684212bccd8f190da61d16e54c65f8a",
     "tools/read_status.py": "3a88f7e8d23ea61a070dc7938ebe8f6dd3fe1d54496c5998a90db86c541a2a17"
-  },
-  "benchmark_build_flags": {
-    "APP_CPPFLAGS": "-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -DLOOPER_BENCHMARK=1 -DUSE_HAL_DRIVER -DSTM32H750xx -DHSE_VALUE=16000000  -DCORE_CM7 -DSTM32H750IB -DARM_MATH_CM7 -DUSE_FULL_LL_DRIVER -DFILEIO_ENABLE_FATFS_READER -include stm32h7xx.h -Ilibs/libDaisy -Ilibs/libDaisy/src/ -Ilibs/libDaisy/src/sys -Ilibs/libDaisy/src/usbd -Ilibs/libDaisy/src/usbh -Ilibs/libDaisy/Drivers/CMSIS_5/CMSIS/Core/Include/ -Ilibs/libDaisy/Drivers/CMSIS-DSP/Include -Ilibs/libDaisy/Drivers/CMSIS-Device/ST/STM32H7xx/Include -Ilibs/libDaisy/Drivers/STM32H7xx_HAL_Driver/Inc/ -Ilibs/libDaisy/Middlewares/ST/STM32_USB_Device_Library/Core/Inc -Ilibs/libDaisy/Middlewares/ST/STM32_USB_Host_Library/Core/Inc -Ilibs/libDaisy/Middlewares/ST/STM32_USB_Host_Library/Class/MSC/Inc -Ilibs/libDaisy/Middlewares/ST/STM32_USB_Host_Library/Class/MIDI/Inc -Ilibs/libDaisy/core/ -Ilibs/libDaisy/Middlewares/Third_Party/FatFs/src -O2 -Wall -Wno-missing-attributes -fasm -fdata-sections -ffunction-sections -Wno-stringop-overflow -g -ggdb -MMD -MP -MF\"\" -fno-exceptions -fasm -finline -finline-functions-called-once -fshort-enums -fno-move-loop-invariants -fno-unwind-tables -fno-rtti -Wno-register -std=gnu++14",
-    "APP_LDFLAGS": " -mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard --specs=nano.specs --specs=nosys.specs -Tlibs/libDaisy/core/STM32H750IB_flash.lds -Llibs/libDaisy/build -ldaisy -lc -lm -lnosys -Wl,-Map=build/eight_track_looper.map,--cref -Wl,--gc-sections -Wl,--print-memory-usage"
-  },
-  "build_commands": [
-    "make BENCHMARK=1 -j4",
-    "make BENCHMARK=0 -j4"
-  ]
+  }
 }

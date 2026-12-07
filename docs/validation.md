@@ -5,16 +5,16 @@ The evidence below describes the current implementation.
 
 ## Local checks
 
-Host checks and firmware builds are reproducible locally. On-device benchmark comparisons record their own image hashes, raw captures, and restoration results.
+Host checks and firmware builds are reproducible locally.
 The [build manifest](evidence/build.json) identifies the base commit,
 source-file hashes, pinned library, toolchain, and firmware binary hashes for
 the validated source files.
 
-- **55/55 C++ checks pass** (39 engine/display, 8 control routing, 2 workload, 6 UI scheduling), with strict C++14 warnings:
+- **49/49 C++ checks pass** (39 engine/display, 8 control routing, 2 workload), with strict C++14 warnings:
   [normal run](evidence/host-tests.txt).
-- **55/55 pass under AddressSanitizer and UndefinedBehaviorSanitizer**:
+- **49/49 pass under AddressSanitizer and UndefinedBehaviorSanitizer**:
   [sanitized run](evidence/sanitized-tests.txt).
-- **25 Python protocol/runner unit tests pass**, including 64-bit timing totals, workload validation, startup retries, and normal-image restoration on failure.
+- **9 Python status tests pass**, covering the stable packet decoder and SWD transport.
 - The snapshot concurrency test checks every display payload word and has a
   bounded failure path. Deliberately forcing rejected reads
   in a temporary source copy produced the expected timeout failure after about
@@ -31,17 +31,15 @@ the validated source files.
 
 The local output artifact is the normal firmware. See the
 [section report](evidence/firmware-sections.txt) for its memory use.
-The separate benchmark runner captures per-phase timing on the Field and
-restores a supplied normal image. Comparative timing results refer to the exact
-muted engineering images named in each report; they do not measure audio quality
-or the SDK outer ISR/codec conversion.
+The existing muted stress build and v1 status reader remain available for
+engineering checks. Callback duration excludes the SDK outer ISR and codec
+conversion; audio quality requires hardware audition.
 
-## On-device display scheduling comparison
+## Foreground read comparison
 
-[Three-trial before/after results](benchmarks/display-scheduling.md) include raw
-frozen packets, exact image/source hashes, per-phase average/max timings, snapshot
-work rates, and measurement limits. All compared runs reported zero measured
-callback deadline misses.
+The [due-only mailbox comparison](benchmarks/display-scheduling.md) measures
+read counts for the minimal guard. It makes no callback-time or power-saving
+claim. Its temporary observer was removed before the production builds above.
 
 ## Coverage
 

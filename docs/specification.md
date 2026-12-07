@@ -110,11 +110,8 @@ time constant; values above full scale saturate the display. The screen does
 not show the instrument title or callback percentage.
 
 LED and OLED updates run in the foreground at targets of 200 Hz and 20 Hz.
-The interrupt publishes a coherent, nonblocking atomic snapshot at 200 Hz,
-with immediate publication at startup and after an actual length change. Only
-display state is decimated: controls remain at 1 kHz and audio/meters at 48 kHz.
-Foreground reads occur when a display update is due and may retain the last
-snapshot if publication is in progress. Display work
+The interrupt publishes a coherent, nonblocking atomic snapshot; foreground
+reads may retain the last snapshot if publication is in progress. Display work
 never runs inside the audio callback.
 
 ## Engineering support and scope
