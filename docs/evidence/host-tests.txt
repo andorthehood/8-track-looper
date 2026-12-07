@@ -1,4 +1,8 @@
+$ make test
+/Applications/Xcode.app/Contents/Developer/usr/bin/make -C tests
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp -o build/test_looper
+c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_controls.cpp ../src/engine.cpp -o build/test_controls
+c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_workload.cpp ../src/benchmark_workload.cpp -o build/test_workload
 ./build/test_looper
 PASS gate startup requires stable low before recording
 PASS gate rejects short pulses and retains held-state glitches
@@ -40,3 +44,32 @@ PASS LED normalization, locality and continuity
 PASS raw PWM preserves LED neighbors and blend
 PASS coherent concurrent UI snapshots
 39/39 host acceptance checks passed
+./build/test_controls
+PASS all sixteen physical key mappings
+PASS simultaneous track and mode priority
+PASS same-scan selection precedes gate rise
+PASS boot-held key release and gate startup
+PASS key release preserves the armed and active selection
+PASS new track/mode prepares the next gate cycle
+PASS raw pot and SDK length-switch semantics
+PASS complete routing through engine reset and fresh capture
+8/8 control-routing checks passed
+./build/test_workload
+PASS complete stress-workload phase boundaries
+PASS deterministic benchmark input across block boundaries
+2/2 benchmark-workload checks passed
+python3 -m unittest discover -s . -p 'test_*.py' -v
+test_decodes_timing_position_modes_and_packed_flags (test_status.DecodeStatusTests) ... ok
+test_normal_unarmed_capture_has_no_gate_or_benchmark_flags (test_status.DecodeStatusTests) ... ok
+test_rejects_incomplete_capture_and_uninitialized_clock (test_status.DecodeStatusTests) ... ok
+test_rejects_wrong_protocol_shape_magic_or_version (test_status.DecodeStatusTests) ... ok
+test_openocd_transport_requests_fifteen_words_without_halting (test_status.StatusTransportTests) ... ok
+test_symbol_loader_rejects_missing_request_symbol (test_status.StatusTransportTests) ... ok
+test_symbol_loader_uses_exported_c_names (test_status.StatusTransportTests) ... ok
+test_transport_parser_keeps_tool_errors_separate_from_decoder (test_status.StatusTransportTests) ... ok
+test_watch_reader_resolves_elf_symbols_only_once (test_status.StatusTransportTests) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.002s
+
+OK

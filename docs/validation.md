@@ -5,15 +5,16 @@ The evidence below describes the current implementation.
 
 ## Local checks
 
-These checks run locally, without flashing or probing the Field.
+Host checks and firmware builds are reproducible locally.
 The [build manifest](evidence/build.json) identifies the base commit,
 source-file hashes, pinned library, toolchain, and firmware binary hashes for
 the validated source files.
 
-- **39/39 host acceptance groups pass**, with strict C++14 warnings:
+- **49/49 C++ checks pass** (39 engine/display, 8 control routing, 2 workload), with strict C++14 warnings:
   [normal run](evidence/host-tests.txt).
-- **39/39 pass under AddressSanitizer and UndefinedBehaviorSanitizer**:
+- **49/49 pass under AddressSanitizer and UndefinedBehaviorSanitizer**:
   [sanitized run](evidence/sanitized-tests.txt).
+- **9 Python status tests pass**, covering the stable packet decoder and SWD transport.
 - The snapshot concurrency test checks every display payload word and has a
   bounded failure path. Deliberately forcing rejected reads
   in a temporary source copy produced the expected timeout failure after about
@@ -25,13 +26,14 @@ the validated source files.
   retry succeeds, and same-mode builds remain incremental:
   [build log](evidence/firmware-build.txt).
 - The SWD programming target depends on the application build, and the ELF
-  depends on the libDaisy archive. These build rules were inspected without
-  running a programming command.
+  depends on the libDaisy archive. Benchmark-dependent objects and all image
+  formats are invalidated together on mode changes.
 
 The local output artifact is the normal firmware. See the
 [section report](evidence/firmware-sections.txt) for its memory use.
-Callback timing and audio quality have not been measured for this build;
-those require a hardware run.
+The existing muted stress build and v1 status reader remain available for
+engineering checks. Callback duration excludes the SDK outer ISR and codec
+conversion; audio quality requires hardware audition.
 
 ## Coverage
 
@@ -40,6 +42,6 @@ overwrite/additive overdub, input isolation, pot endpoints and smoothing,
 overwrite monitoring, ducking and clamp order, length/reset inhibition,
 selection-key bounce, gate debounce/interlocks/deferred selection, LED profile
 and raw PWM, pre-pot track activity, recording-input and loop-only mix meters,
-and coherent concurrent display snapshots. The engine's multi-track controls
+coherent concurrent display snapshots, physical-key routing and same-scan selection, deterministic benchmark phase/input generation, and pure SWD packet decoding. The engine's multi-track controls
 and benchmark stress workload remain deliberate internal coverage even though
 the instrument UI arms one track at a time.
