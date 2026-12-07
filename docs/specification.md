@@ -78,8 +78,9 @@ gains. Clipping is indicated for 500 ms after the protection clamp is active.
 
 Storage is frame-interleaved, with eight adjacent floats per frame, aligned in
 external SDRAM. The maximum allocation is 46,080,000 bytes. A sequential
-initialization frontier clears each frame immediately before first access
-following a reset; stale SDRAM is never played or added to new recordings.
+validity frontier treats each fresh frame as logical silence, then installs
+each track’s final sample in the same transaction. The frontier advances after
+all eight values are installed. Stale SDRAM is never played or added to new recordings.
 
 ## LEDs and OLED
 

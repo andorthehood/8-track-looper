@@ -79,6 +79,9 @@ class Engine
         float Next();
     };
 
+    template<bool FreshFrame>
+    float ProcessTracks(float* frame, float captured);
+
     void ChangeLength(uint32_t seconds, const Controls& controls);
 
     float* samples_;

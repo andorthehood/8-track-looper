@@ -4,6 +4,7 @@ c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread -O1 -g -fsa
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer test_controls.cpp ../src/engine.cpp -o build/test_controls_sanitized
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer test_workload.cpp ../src/benchmark_workload.cpp -o build/test_workload_sanitized
 c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer test_ui_schedule.cpp -o build/test_ui_schedule_sanitized
+c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer test_fresh_frames.cpp ../src/engine.cpp -o build/test_fresh_frames_sanitized
 ./build/test_looper_sanitized
 PASS gate startup requires stable low before recording
 PASS gate rejects short pulses and retains held-state glitches
@@ -61,6 +62,9 @@ PASS deterministic benchmark input across block boundaries
 2/2 benchmark-workload checks passed
 ./build/test_ui_schedule_sanitized
 6/6 UI schedule checks passed
+./build/test_fresh_frames_sanitized
+PASS fresh-frame storage equations and stale-memory isolation
+PASS mixed-mode first-lap recordings survive wrap
 python3 -m unittest discover -s . -p 'test_*.py' -v
 test_capture_requires_stress_workload_and_deadline_margin (test_benchmark_reader.BenchmarkPacketTests) ... ok
 test_decodes_all_phase_counts_and_64_bit_tick_totals (test_benchmark_reader.BenchmarkPacketTests) ... ok

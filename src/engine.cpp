@@ -152,28 +152,21 @@ void Engine::BeginBlock(const Controls& controls)
                    recording_ ? duck_attack_samples_ : duck_release_samples_);
 }
 
-float Engine::Process(float recording_input, float passthrough_input)
+template<bool FreshFrame>
+float Engine::ProcessTracks(float* frame, float captured)
 {
-    float* frame = samples_ + static_cast<size_t>(position_) * config::kTrackCount;
-    if(position_ >= initialized_frames_)
-    {
-        // Clearing stays bounded to exactly the frame about to be accessed.
-        // This is the only initialization write; no background memset can race
-        // with a fresh recording later in the first lap.
-        for(size_t track = 0; track < config::kTrackCount; ++track)
-            frame[track] = 0.0f;
-        initialized_frames_ = position_ + 1;
-    }
-
-    const float captured = config::kRecordingGain * recording_input;
     float loop_mix = 0.0f;
     for(size_t track = 0; track < config::kTrackCount; ++track)
     {
-        const float old = frame[track];
+        // Uninitialized storage is logically silent. Fuse initialization with
+        // the transaction so every fresh sample receives exactly one final write.
+        const float old = FreshFrame ? 0.0f : frame[track];
         if(modes_[track] == TrackMode::Overwrite)
             frame[track] = captured;
         else if(modes_[track] == TrackMode::Overdub)
             frame[track] = old + captured;
+        else if(FreshFrame)
+            frame[track] = 0.0f;
 
         gains_[track] += pot_step_ * (target_gains_[track] - gains_[track]);
         if(target_gains_[track] == 0.0f
@@ -197,6 +190,22 @@ float Engine::Process(float recording_input, float passthrough_input)
         if(playback_levels_[track] < config::kPlaybackLedSilenceThreshold)
             playback_levels_[track] = 0.0f;
     }
+
+    return loop_mix;
+}
+
+float Engine::Process(float recording_input, float passthrough_input)
+{
+    float* frame = samples_ + static_cast<size_t>(position_) * config::kTrackCount;
+    const bool fresh_frame = position_ >= initialized_frames_;
+
+    const float captured = config::kRecordingGain * recording_input;
+    const float loop_mix = fresh_frame ? ProcessTracks<true>(frame, captured)
+                                       : ProcessTracks<false>(frame, captured);
+
+    // Publish validity only after all eight final sample values are installed.
+    if(fresh_frame)
+        initialized_frames_ = position_ + 1;
 
     last_loop_mix_ = loop_mix;
     const float mix = config::kRecordMonitorGain * recording_input

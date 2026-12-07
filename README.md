@@ -67,7 +67,7 @@ Writing occurs at the current shared sample position before the position advance
 
 New input is audible through its direct monitor once: an overwriting track fades its old material toward silence, while an overdubbing track plays the **old sample before this frame's addition**. Old material from previous laps remains available. The monitor fade never extends the recording gate beyond release. Arbitrary punch boundaries and loop joins can still produce discontinuities; this version does not rewrite surrounding samples or promise click-free splices.
 
-Storage is interleaved as eight adjacent float samples per frame, aligned in external SDRAM. The full 30-second allocation is **46,080,000 bytes** of the linker's 67,108,864-byte SDRAM region. A sequential initialization frontier clears each frame immediately before its first access after a reset, so large clears never suspend the audio callback or erase fresh recordings later.
+Storage is interleaved as eight adjacent float samples per frame, aligned in external SDRAM. The full 30-second allocation is **46,080,000 bytes** of the linker's 67,108,864-byte SDRAM region. A sequential validity frontier treats each fresh frame as logical silence and writes each track’s final value during its first transaction after a reset. Initialization stays bounded to the current frame and never erases a fresh recording later.
 
 ## Build and program
 
@@ -150,7 +150,7 @@ python3 tools/benchmark_field.py --elf build/eight_track_looper.elf --program \
 
 This programs muted synthetic firmware, runs through the first lap and every stress phase, saves raw captures, and restores the supplied normal image even when a trial fails. Record the compiler, source revision, exact image hashes, and the same workload when comparing changes. The measured interval covers the application callback; SDK codec conversion and outer ISR work are outside it.
 
-Measured display scheduling results are in [the on-device comparison](docs/benchmarks/display-scheduling.md).
+Measured results are available for [display scheduling](docs/benchmarks/display-scheduling.md) and [first-lap initialization](docs/benchmarks/first-lap-initialization.md).
 
 ## Sources and implementation
 

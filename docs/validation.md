@@ -10,9 +10,9 @@ The [build manifest](evidence/build.json) identifies the base commit,
 source-file hashes, pinned library, toolchain, and firmware binary hashes for
 the validated source files.
 
-- **55/55 C++ checks pass** (39 engine/display, 8 control routing, 2 workload, 6 UI scheduling), with strict C++14 warnings:
+- **57/57 C++ checks pass** (39 engine/display, 8 control routing, 2 workload, 6 UI scheduling, 2 fresh-frame storage), with strict C++14 warnings:
   [normal run](evidence/host-tests.txt).
-- **55/55 pass under AddressSanitizer and UndefinedBehaviorSanitizer**:
+- **57/57 pass under AddressSanitizer and UndefinedBehaviorSanitizer**:
   [sanitized run](evidence/sanitized-tests.txt).
 - **25 Python protocol/runner unit tests pass**, including 64-bit timing totals, workload validation, startup retries, and normal-image restoration on failure.
 - The snapshot concurrency test checks every display payload word and has a
@@ -42,6 +42,14 @@ or the SDK outer ISR/codec conversion.
 frozen packets, exact image/source hashes, per-phase average/max timings, snapshot
 work rates, and measurement limits. All compared runs reported zero measured
 callback deadline misses.
+
+## On-device initialization comparison
+
+[Three-trial before/after results](benchmarks/first-lap-initialization.md) compare
+the fused, specialized fresh-frame path against the display-scheduling build.
+The report includes all measured phases, the normal-image size tradeoff, raw
+packets, source/image hashes, and the callback timing limits. All compared runs
+reported zero measured callback deadline misses.
 
 ## Coverage
 
