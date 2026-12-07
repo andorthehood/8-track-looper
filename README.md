@@ -137,10 +137,21 @@ make BENCHMARK=0 program
 
 When using USB DFU instead, enter the bootloader manually and use `make BENCHMARK=1 flash` or `make BENCHMARK=0 flash` for the corresponding image.
 
-The Makefile tracks the benchmark option and rebuilds the affected object when it changes. See [`docs/validation.md`](docs/validation.md) for the actual host, build, memory-map, and hardware measurement results, plus the outstanding physical acceptance checks. Successful programming and callback timing alone do not verify audio quality, control wiring, or the input-normalization behavior.
+The Makefile tracks the benchmark option and rebuilds the affected objects and firmware artifacts when it changes. See [`docs/validation.md`](docs/validation.md) for the actual host, build, memory-map, and hardware measurement results, plus the outstanding physical acceptance checks. Successful programming and callback timing alone do not verify audio quality, control wiring, or the input-normalization behavior.
+
+The benchmark build also exposes a separate frozen metrics packet with per-phase callback counts, total ticks, maximum ticks, and display snapshot read/publication counts. It preserves the normal status packet's exported symbols and version. Metric accumulation and freezing happen after the application callback timing sample. Normal builds omit this extra packet and its instrumentation.
+
+For repeatable on-device trials, first save a known normal ELF outside `build/`, build the benchmark image, and run:
+
+```sh
+python3 tools/benchmark_field.py --elf build/eight_track_looper.elf --program \
+  --trials 3 --restore-elf /path/to/normal.elf --output /tmp/field-benchmark.json
+```
+
+This programs muted synthetic firmware, runs through the first lap and every stress phase, saves raw captures, and restores the supplied normal image even when a trial fails. Record the compiler, source revision, exact image hashes, and the same workload when comparing changes. The measured interval covers the application callback; SDK codec conversion and outer ISR work are outside it.
 
 ## Sources and implementation
 
-The authoritative behavior is in [`docs/specification.md`](docs/specification.md), with current checks in [`docs/validation.md`](docs/validation.md). The pure loop engine and LED profile can be tested without hardware; Field mappings live in [`src/field_mapping.h`](src/field_mapping.h), and foreground LED/OLED rendering lives in [`src/field_ui.cpp`](src/field_ui.cpp).
+The authoritative behavior is in [`docs/specification.md`](docs/specification.md), with current checks in [`docs/validation.md`](docs/validation.md). The pure loop engine, instrument control routing, benchmark workload, and LED profile can be tested without hardware; Field mappings live in [`src/field_mapping.h`](src/field_mapping.h), foreground LED/OLED rendering lives in [`src/field_ui.cpp`](src/field_ui.cpp), and engineering status/timing live in [`src/diagnostics.cpp`](src/diagnostics.cpp).
 
 Hardware mapping follows the [Field databrief](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/field/field_databrief-3-13.pdf), [official Field sampler](https://github.com/daisyaudio/DaisyExamples/blob/master/field/sampler/sampler.cpp), and pinned libDaisy sources. The [Rev4 schematic](https://daisy.nyc3.cdn.digitaloceanspaces.com/products/field/daisy_field_schematic_rev4.pdf) documents input normalization. The firmware uses the LED driver's raw PWM interface to bypass its gamma table.

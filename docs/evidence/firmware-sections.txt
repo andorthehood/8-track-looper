@@ -1,14 +1,14 @@
 build/eight_track_looper.elf  :
 section                   size         addr
 .isr_vector                664    134217728
-.text                   112492    134218400
-.ARM.extab                   0    134330892
-.exidx                       8    134330892
+.text                   112868    134218400
+.ARM.extab                   0    134331268
+.exidx                       8    134331268
 .ARM.attributes             46            0
-.init_array                 52    134330900
-.fini_array                  4    134330952
-.data                     1028    603979776
-.bss                     53648    603980808
+.init_array                 52    134331276
+.fini_array                  4    134331328
+.data                     1012    603979776
+.bss                     53664    603980792
 .dtcmram_bss                64    536870912
 .sram1_bss               17224    805306368
 .sdram_bss            46080000   3221225472
@@ -18,15 +18,15 @@ section                   size         addr
 .qspiflash_bss               0   2415919104
 .heap                        0    604034456
 .reserved_for_stack          0    604034456
-.debug_info             898531            0
-.debug_abbrev            80376            0
-.debug_aranges           12256            0
-.debug_ranges            69360            0
-.debug_line             368915            0
-.debug_str              138781            0
+.debug_info             913454            0
+.debug_abbrev            82161            0
+.debug_aranges           12320            0
+.debug_ranges            69840            0
+.debug_line             370741            0
+.debug_str              139935            0
 .comment                    73            0
-.debug_frame             45680            0
-.debug_loc              417678            0
+.debug_frame             45836            0
+.debug_loc              418257            0
 .stab                      204            0
 .stabstr                   441            0
-Total                 48297537
+Total                 48318880

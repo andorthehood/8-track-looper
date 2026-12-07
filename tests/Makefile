@@ -5,23 +5,35 @@ SANITIZE ?= 0
 
 ifeq ($(SANITIZE),1)
 CXXFLAGS += -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
-BINARY = build/test_looper_sanitized
+SUFFIX = _sanitized
 else
-BINARY = build/test_looper
+SUFFIX =
 endif
 
+BINARY = build/test_looper$(SUFFIX)
+CONTROL_BINARY = build/test_controls$(SUFFIX)
+WORKLOAD_BINARY = build/test_workload$(SUFFIX)
+
 SOURCES = test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp
-HEADERS = ../src/engine.h ../src/config.h ../src/led_profile.h ../src/ui_mailbox.h \
-	../src/selection_key.h ../src/level_meter.h ../src/gate_recorder.h
+HEADERS = $(wildcard ../src/*.h)
 
 .PHONY: all test clean
 all: test
 
-test: $(BINARY)
+test: $(BINARY) $(CONTROL_BINARY) $(WORKLOAD_BINARY)
 	./$(BINARY)
+	./$(CONTROL_BINARY)
+	./$(WORKLOAD_BINARY)
+	python3 -m unittest discover -s . -p 'test_*.py' -v
 
 $(BINARY): $(SOURCES) $(HEADERS) Makefile | build
 	$(CXX) $(CXXFLAGS) $(SOURCES) -o $@
+
+$(CONTROL_BINARY): test_controls.cpp ../src/engine.cpp $(HEADERS) Makefile | build
+	$(CXX) $(CXXFLAGS) test_controls.cpp ../src/engine.cpp -o $@
+
+$(WORKLOAD_BINARY): test_workload.cpp ../src/benchmark_workload.cpp $(HEADERS) Makefile | build
+	$(CXX) $(CXXFLAGS) test_workload.cpp ../src/benchmark_workload.cpp -o $@
 
 build:
 	mkdir -p $@
