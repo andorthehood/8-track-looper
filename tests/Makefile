@@ -12,7 +12,7 @@ endif
 
 SOURCES = test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp
 HEADERS = ../src/engine.h ../src/config.h ../src/led_profile.h ../src/ui_mailbox.h \
-	../src/recording_key.h ../src/level_meter.h ../src/gate_recorder.h
+	../src/selection_key.h ../src/level_meter.h ../src/gate_recorder.h
 
 .PHONY: all test clean
 all: test

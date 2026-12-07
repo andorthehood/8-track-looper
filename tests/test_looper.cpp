@@ -3,12 +3,13 @@
 #include "gate_recorder.h"
 #include "led_profile.h"
 #include "level_meter.h"
-#include "recording_key.h"
+#include "selection_key.h"
 #include "ui_mailbox.h"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -110,9 +111,9 @@ constexpr float Fixture::kStale;
 
 // Reproduce the SDK's 1 kHz eight-bit history and its paired debounced edges.
 // A raw one means released; zero means pressed. History begins at zero on boot.
-struct RecordingKeyTrace
+struct SelectionKeyTrace
 {
-    looper::RecordingKey key;
+    looper::SelectionKeyLatch key;
     uint8_t history = 0;
     unsigned press_transitions = 0;
     unsigned release_transitions = 0;
@@ -134,25 +135,9 @@ struct RecordingKeyTrace
     }
 };
 
-void ScanRecordingKey(Fixture& fixture, RecordingKeyTrace& key,
-                      bool raw_released, float input = 0.25f)
+void SelectionKeyRequiresAFullBootRelease()
 {
-    key.Scan(raw_released);
-    fixture.controls.overwrite[0] = key.key.Held();
-    fixture.Apply();
-    fixture.Process(input);
-}
-
-void ScanRecordingKey(Fixture& fixture, RecordingKeyTrace& key,
-                      bool raw_released, unsigned count, float input)
-{
-    for(unsigned scan = 0; scan < count; ++scan)
-        ScanRecordingKey(fixture, key, raw_released, input);
-}
-
-void RecordingKeyRequiresAFullBootRelease()
-{
-    RecordingKeyTrace trace;
+    SelectionKeyTrace trace;
     CHECK(trace.key.Held());
     trace.Repeat(false, 10);
     trace.Scan(true); // A one-millisecond release glitch cannot arm the key.
@@ -175,15 +160,14 @@ void RecordingKeyRequiresAFullBootRelease()
     CHECK(trace.release_transitions == 1);
 }
 
-void RecordingKeyIgnoresReleaseGlitchesWhileHeld()
+void SelectionKeyIgnoresReleaseGlitchesWhileHeld()
 {
-    RecordingKeyTrace trace;
+    SelectionKeyTrace trace;
     trace.Repeat(true, 8);
     trace.Repeat(false, 8);
     CHECK(trace.key.Held());
     CHECK(trace.press_transitions == 1);
     trace.Scan(true);
-    CHECK(trace.history != 0); // KeyboardState()==0x00 would now drop the hold.
     CHECK(trace.key.Held());
     for(unsigned scan = 0; scan < 8; ++scan)
     {
@@ -206,11 +190,11 @@ void RecordingKeyIgnoresReleaseGlitchesWhileHeld()
     CHECK(trace.press_transitions == 2);
 }
 
-void RecordingKeyRejectsShortPresses()
+void SelectionKeyRejectsShortPresses()
 {
     for(unsigned pressed_scans = 1; pressed_scans < 7; ++pressed_scans)
     {
-        RecordingKeyTrace trace;
+        SelectionKeyTrace trace;
         trace.Repeat(true, 8);
         trace.Repeat(false, pressed_scans);
         CHECK(!trace.key.Held());
@@ -221,64 +205,6 @@ void RecordingKeyRejectsShortPresses()
         CHECK(trace.key.Held());
         CHECK(trace.press_transitions == 1);
     }
-}
-
-void RecordingCaptureSurvivesBounceAndEndsAtDebouncedRelease()
-{
-    Fixture f;
-    RecordingKeyTrace key;
-    ScanRecordingKey(f, key, true, 8, 0.25f); // Released and armed at startup.
-    ScanRecordingKey(f, key, false, 8, 0.25f); // Capture starts at frame 14.
-    ScanRecordingKey(f, key, false, 5, 0.25f);
-    ScanRecordingKey(f, key, true, 1, 0.25f); // One raw release bounce.
-    ScanRecordingKey(f, key, false, 8, 0.25f);
-    ScanRecordingKey(f, key, true, 7, 0.25f); // Genuine release at frame 36.
-    ScanRecordingKey(f, key, true, 3, 0.25f);
-    CHECK(f.engine.GetState().position == 40);
-    CHECK(f.engine.GetState().modes[0] == TrackMode::Playback);
-    for(uint32_t frame = 0; frame < 40; ++frame)
-        NEAR(f.engine.ReadSample(frame, 0),
-             frame >= 14 && frame < 36 ? 0.25f : 0.0f, 1e-7f);
-    ScanRecordingKey(f, key, false, 7, 0.5f);
-    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
-    for(uint32_t frame = 40; frame < 46; ++frame)
-        NEAR(f.engine.ReadSample(frame, 0), 0.0f, 0.0f);
-    NEAR(f.engine.ReadSample(46, 0), 0.5f, 1e-7f);
-}
-
-void RecordingBounceCannotBypassBootOrResetInhibition()
-{
-    Fixture f(2);
-    RecordingKeyTrace key;
-    ScanRecordingKey(f, key, false, 10, 0.5f);
-    ScanRecordingKey(f, key, true, 1, 0.5f);
-    ScanRecordingKey(f, key, false, 8, 0.5f);
-    CHECK(!f.engine.GetState().recording);
-    for(uint32_t frame = 0; frame < 19; ++frame)
-        NEAR(f.engine.ReadSample(frame, 0), 0.0f, 0.0f);
-    ScanRecordingKey(f, key, true, 8, 0.5f);
-    ScanRecordingKey(f, key, false, 7, 0.5f);
-    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
-
-    f.controls.length_down_held = true;
-    f.controls.length_down_pressed = true;
-    ScanRecordingKey(f, key, false, 0.5f);
-    CHECK(f.engine.GetState().length_seconds == 1);
-    CHECK(!f.engine.GetState().recording);
-    f.controls.length_down_held = false;
-    f.controls.length_down_pressed = false;
-    ScanRecordingKey(f, key, true, 1, 0.5f);
-    ScanRecordingKey(f, key, false, 8, 0.5f);
-    CHECK(!f.engine.GetState().recording);
-    for(uint32_t frame = 0; frame < 10; ++frame)
-        NEAR(f.engine.ReadSample(frame, 0), 0.0f, 0.0f);
-    ScanRecordingKey(f, key, true, 8, 0.5f);
-    ScanRecordingKey(f, key, false, 6, 0.5f);
-    CHECK(!f.engine.GetState().recording);
-    const uint32_t fresh_frame = f.engine.GetState().position;
-    ScanRecordingKey(f, key, false, 0.5f);
-    CHECK(f.engine.GetState().modes[0] == TrackMode::Overwrite);
-    NEAR(f.engine.ReadSample(fresh_frame, 0), 0.5f, 1e-7f);
 }
 
 void RepeatGate(looper::GateRecorder& gate, bool high, unsigned scans)
@@ -448,18 +374,21 @@ void GateCapturesOnlyTheSelectedTrackAtFullRecordingGain()
     ScanGateEngine(f, gate, false, 7);
     ScanGateEngine(f, gate, true, 7);
     ScanGateEngine(f, gate, true, 10);
+    // A one-scan LOW glitch must not leave a hole in the recorded region.
+    ScanGateEngine(f, gate, false, 1);
+    ScanGateEngine(f, gate, true, 8);
     ScanGateEngine(f, gate, false, 7);
-    CHECK(f.engine.GetState().position == 31);
+    CHECK(f.engine.GetState().position == 40);
     CHECK(!f.engine.GetState().recording);
     gate.Select(3, TrackMode::Overdub);
     ScanGateEngine(f, gate, true, 7);
     ScanGateEngine(f, gate, true, 3);
     ScanGateEngine(f, gate, false, 7);
-    CHECK(f.engine.GetState().position == 48);
-    for(uint32_t frame = 0; frame < 48; ++frame)
+    CHECK(f.engine.GetState().position == 57);
+    for(uint32_t frame = 0; frame < 57; ++frame)
     {
-        const float expected = frame >= 13 && frame < 30 ? 0.1f
-            : (frame >= 37 && frame < 47 ? 0.3f : 0.2f);
+        const float expected = frame >= 13 && frame < 39 ? 0.1f
+            : (frame >= 46 && frame < 56 ? 0.3f : 0.2f);
         NEAR(f.engine.ReadSample(frame, 3), expected, 1e-6f);
         for(size_t track = 0; track < config::kTrackCount; ++track)
             if(track != 3)
@@ -1208,8 +1137,7 @@ void RawLedPwmPreservesTheThreeLampBlend()
     for(size_t led = 0; led < midpoint.size(); ++led)
         CHECK(looper::LedPwm(midpoint[led]) == (led == 0 || led == 1 ? 2048 : 0));
 
-    // The adapter may introduce only nearest-count quantization, preserving
-    // the requested shape rather than applying a second brightness curve.
+    // The raw PWM mapping preserves each requested weight to the nearest count.
     for(uint32_t position = 0; position < 16000; position += 29)
         for(float weight : looper::LedWeights(position, 16000))
             CHECK(std::fabs(static_cast<double>(looper::LedPwm(weight))
@@ -1223,10 +1151,6 @@ looper::UiSnapshot SnapshotForEpoch(uint32_t epoch)
     snapshot.length_frames = epoch + 1;
     snapshot.mode_bits = epoch ^ 0x55aa55aaU;
     snapshot.flags = ~epoch;
-    snapshot.max_callback_ticks = epoch * 3;
-    snapshot.callback_count = epoch * 5;
-    snapshot.deadline_misses = epoch / 7;
-    snapshot.benchmark_phase = epoch % 11;
     for(size_t track = 0; track < snapshot.track_pwm.size(); ++track)
         snapshot.track_pwm[track] = (epoch * static_cast<uint32_t>(track + 3))
                                    ^ (0x12345678U + static_cast<uint32_t>(track));
@@ -1242,10 +1166,6 @@ bool IsCoherent(const looper::UiSnapshot& actual)
     return actual.length_frames == expected.length_frames
            && actual.mode_bits == expected.mode_bits
            && actual.flags == expected.flags
-           && actual.max_callback_ticks == expected.max_callback_ticks
-           && actual.callback_count == expected.callback_count
-           && actual.deadline_misses == expected.deadline_misses
-           && actual.benchmark_phase == expected.benchmark_phase
            && actual.track_pwm == expected.track_pwm
            && actual.recording_level == expected.recording_level
            && actual.loop_mix_level == expected.loop_mix_level
@@ -1258,23 +1178,36 @@ void UiSnapshotsRemainCoherentUnderConcurrentPublication()
     mailbox.Publish(SnapshotForEpoch(0));
     std::atomic<bool> done{false};
     std::atomic<bool> reader_started{false};
+    std::atomic<bool> stop_requested{false};
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     std::thread writer([&]() {
         for(uint32_t epoch = 1; epoch <= 50000; ++epoch)
         {
+            if(stop_requested.load(std::memory_order_acquire))
+                break;
             mailbox.Publish(SnapshotForEpoch(epoch));
             // Make the first overlapping read deterministic, then stress the
-            // uncoordinated path. This rendezvous is outside Publish itself.
+            // uncoordinated path. A rejected-read regression must not leave the
+            // writer stuck in this test-driver rendezvous indefinitely.
             if(epoch == 1)
-                while(!reader_started.load(std::memory_order_acquire))
+                while(!reader_started.load(std::memory_order_acquire)
+                      && !stop_requested.load(std::memory_order_acquire))
                     std::this_thread::yield();
         }
         done.store(true, std::memory_order_release);
     });
     bool coherent = true;
+    bool timed_out = false;
     size_t accepted = 0;
     looper::UiSnapshot snapshot;
     while(!done.load(std::memory_order_acquire))
     {
+        if(std::chrono::steady_clock::now() >= deadline)
+        {
+            timed_out = true;
+            stop_requested.store(true, std::memory_order_release);
+            break;
+        }
         if(mailbox.Read(snapshot))
         {
             ++accepted;
@@ -1284,6 +1217,7 @@ void UiSnapshotsRemainCoherentUnderConcurrentPublication()
         }
     }
     writer.join();
+    Check(!timed_out, "snapshot publication timed out after five seconds", __LINE__);
     CHECK(mailbox.Read(snapshot));
     CHECK(IsCoherent(snapshot));
     CHECK(snapshot.position == 50000);
@@ -1307,11 +1241,9 @@ int main()
         {"gate validates selection and preserves other controls", GateIgnoresInvalidSelectionsAndPreservesNonRecordingControls},
         {"gate captures one track at full overwrite/overdub gain", GateCapturesOnlyTheSelectedTrackAtFullRecordingGain},
         {"queued gate selection cannot bypass reset inhibition", QueuedGateSelectionCannotBypassLengthResetInhibition},
-        {"recording key requires a stable boot release", RecordingKeyRequiresAFullBootRelease},
-        {"recording key retains a hold across release bounce", RecordingKeyIgnoresReleaseGlitchesWhileHeld},
-        {"recording key rejects sub-debounce presses", RecordingKeyRejectsShortPresses},
-        {"capture survives bounce and stops at debounced release", RecordingCaptureSurvivesBounceAndEndsAtDebouncedRelease},
-        {"recording bounce cannot bypass boot/reset inhibition", RecordingBounceCannotBypassBootOrResetInhibition},
+        {"selection key requires a stable boot release", SelectionKeyRequiresAFullBootRelease},
+        {"selection key retains its state across release bounce", SelectionKeyIgnoresReleaseGlitchesWhileHeld},
+        {"selection key rejects sub-debounce presses", SelectionKeyRejectsShortPresses},
         {"logical bounded initialization and direct monitoring", StartupIsLogicalAndBounded},
         {"independent boot-key release inhibition", BootKeysRequireIndependentRelease},
         {"shared silent timeline and exact wrap", TimelineContinuesWhenSilentAndMuted},

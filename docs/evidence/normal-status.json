@@ -1,1 +1,0 @@
-{"callback_count": 19796, "max_callback_us": 113.57, "max_callback_percent": 11.357, "callback_deadline_misses": 0, "benchmark_phase": 0, "benchmark_enabled": false, "length_seconds": 10.0, "position": 470208, "mode_bits": "0000", "clipping": false, "led_updates": 3958, "oled_updates": 395, "tick_hz": 200000000, "elapsed_seconds": 0.171}

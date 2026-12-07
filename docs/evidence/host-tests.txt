@@ -1,10 +1,14 @@
-/Applications/Xcode.app/Contents/Developer/usr/bin/make -C tests
+c++ -O2 -std=c++14 -Wall -Wextra -Werror -pedantic -I../src -pthread test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp -o build/test_looper
 ./build/test_looper
-PASS recording key requires a stable boot release
-PASS recording key retains a hold across release bounce
-PASS recording key rejects sub-debounce presses
-PASS capture survives bounce and stops at debounced release
-PASS recording bounce cannot bypass boot/reset inhibition
+PASS gate startup requires stable low before recording
+PASS gate rejects short pulses and retains held-state glitches
+PASS gate latches track and mode at the recognized rise
+PASS gate validates selection and preserves other controls
+PASS gate captures one track at full overwrite/overdub gain
+PASS queued gate selection cannot bypass reset inhibition
+PASS selection key requires a stable boot release
+PASS selection key retains its state across release bounce
+PASS selection key rejects sub-debounce presses
 PASS logical bounded initialization and direct monitoring
 PASS independent boot-key release inhibition
 PASS shared silent timeline and exact wrap
@@ -26,8 +30,13 @@ PASS length boundaries and simultaneous-button no-ops
 PASS playback activity excludes live input and fresh capture
 PASS playback activity is independent of pots and ducking
 PASS playback activity attack, release, isolation and reset
+PASS I/O meter absolute peaks, headroom and clearing
+PASS I/O meter timed release and exact silence
+PASS loop mix excludes live input and fresh capture
+PASS loop mix signed sum precedes master, clip and duck
+PASS muted loop mix stays silent with track activity
 PASS LED centers, midpoints and perimeter wrap
 PASS LED normalization, locality and continuity
 PASS raw PWM preserves LED neighbors and blend
 PASS coherent concurrent UI snapshots
-30/30 host acceptance checks passed
+39/39 host acceptance checks passed
