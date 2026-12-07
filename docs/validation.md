@@ -35,6 +35,12 @@ The existing muted stress build and v1 status reader remain available for
 engineering checks. Callback duration excludes the SDK outer ISR and codec
 conversion; audio quality requires hardware audition.
 
+## Foreground read comparison
+
+The [due-only mailbox comparison](benchmarks/display-scheduling.md) measures
+read counts for the minimal guard. It makes no callback-time or power-saving
+claim. Its temporary observer was removed before the production builds above.
+
 ## Coverage
 
 Host checks cover the 4-second default, shared timeline, logical initialization,

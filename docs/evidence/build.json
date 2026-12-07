@@ -1,22 +1,22 @@
 {
   "description": "Validated source files and normal/benchmark images; hardware comparisons record raw captures separately",
-  "base_commit": "8a3569f590a8793c96e515c3b5d06e8f88f406ea",
+  "base_commit": "976fa0a19ec16b908ef6ccbcd39b2b6939dd4121",
   "libdaisy_commit": "08087203debc646d3710ec8caa35bac6cf20ab5e",
   "arm_compiler": "arm-none-eabi-gcc (GNU Arm Embedded Toolchain 10.3-2021.10) 10.3.1 20210824 (release)",
   "make": "GNU Make 3.81",
   "final_benchmark_enabled": false,
-  "normal_binary_sha256": "c44e33de5899c25c5d187b6818e722ba938107e709043237fd937dbcf5b38758",
-  "normal_elf_sha256": "e62af4acd778adca04db625afb5cbf9ad608cc28f161d8eb10a82b85751386df",
+  "normal_binary_sha256": "e93a323b8ed731c3dbaba92c98e2afe9ed391212622e0934bff816f2a49d158a",
+  "normal_elf_sha256": "a4872419d15e0f7a59a586946701772b87f47de9c91e31bb2a06f18ca978b225",
   "build_checks": [
     {
       "benchmark_enabled": true,
-      "binary_sha256": "fcfdbd9c13e65770d863dd8f00f4e83aaa38f154a0ba4c3c8169d2276eb34407",
-      "elf_sha256": "fa7144291b65c77bd99e87ec95cd8b2568e13642a2706af77de7fbd9f3ce82e9"
+      "binary_sha256": "986ea23fc53b93f4064d3f5cfa3a92c2008ea75b4de39b38db898b2ffd29fff4",
+      "elf_sha256": "6b33db783bb85f5c24ffa6c268f8a7fd059737005e8939d3da6ac25a7d53d642"
     },
     {
       "benchmark_enabled": false,
-      "binary_sha256": "c44e33de5899c25c5d187b6818e722ba938107e709043237fd937dbcf5b38758",
-      "elf_sha256": "e62af4acd778adca04db625afb5cbf9ad608cc28f161d8eb10a82b85751386df"
+      "binary_sha256": "e93a323b8ed731c3dbaba92c98e2afe9ed391212622e0934bff816f2a49d158a",
+      "elf_sha256": "a4872419d15e0f7a59a586946701772b87f47de9c91e31bb2a06f18ca978b225"
     }
   ],
   "source_sha256": {
@@ -40,7 +40,7 @@
     "src/engine.cpp": "a3b37ad721ce72bdaec676776b3a7038256dc5ba590adfd407193f9b8174b625",
     "src/field_ui.cpp": "7ded7d484668c63ac9f2c329d450e6a36bbb8aebc11e9708a481b2ca0c8765cb",
     "src/led_profile.cpp": "e995c6ce4d36278ee6c8c752f43e327b4962acd714df9cafbccfcd86a9006c90",
-    "src/main.cpp": "8d61a390609d3d97c1fb3ee02012e8ad814f15d94cfcece89294288e540d1d56",
+    "src/main.cpp": "dcec25860bf958121c37ea569ffbbe6345986c1f20dcd273aee9e3bdce340052",
     "tests/test_controls.cpp": "f35284e2a78ac94062e3475c98642defa39cfd7363bf976581e10ccacbb6401a",
     "tests/test_looper.cpp": "76dbf7e6f95362e767a8c3a8f0fc2ac0944214aec2cdc62fc573e3b85f379f38",
     "tests/test_workload.cpp": "a2f373ecf7b3c4df7e280ab7f000fafead5941b15b131b12753e14aad870a24d",

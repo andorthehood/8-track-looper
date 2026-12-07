@@ -146,15 +146,20 @@ int main()
     std::uint32_t oled_time = led_time;
     while(true)
     {
-        mailbox.Read(state);
         const auto now = daisy::System::GetNow();
-        if(now - led_time >= 1000 / looper::config::kLedUpdateHz)
+        const bool leds_due = now - led_time >= 1000 / looper::config::kLedUpdateHz;
+        const bool oled_due = now - oled_time >= 1000 / looper::config::kOledUpdateHz;
+        if(leds_due || oled_due)
+        {
+            mailbox.Read(state);
+        }
+        if(leds_due)
         {
             led_time = now;
             field_ui.UpdateLeds(state);
             diagnostics.RecordLedUpdate();
         }
-        if(now - oled_time >= 1000 / looper::config::kOledUpdateHz)
+        if(oled_due)
         {
             oled_time = now;
             field_ui.UpdateOled(state, LOOPER_BENCHMARK != 0);

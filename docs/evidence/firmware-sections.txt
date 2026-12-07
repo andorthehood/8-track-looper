@@ -1,12 +1,12 @@
 build/eight_track_looper.elf  :
 section                   size         addr
 .isr_vector                664    134217728
-.text                   112868    134218400
-.ARM.extab                   0    134331268
-.exidx                       8    134331268
+.text                   112884    134218400
+.ARM.extab                   0    134331284
+.exidx                       8    134331284
 .ARM.attributes             46            0
-.init_array                 52    134331276
-.fini_array                  4    134331328
+.init_array                 52    134331292
+.fini_array                  4    134331344
 .data                     1012    603979776
 .bss                     53664    603980792
 .dtcmram_bss                64    536870912
@@ -18,15 +18,15 @@ section                   size         addr
 .qspiflash_bss               0   2415919104
 .heap                        0    604034456
 .reserved_for_stack          0    604034456
-.debug_info             913190            0
+.debug_info             913203            0
 .debug_abbrev            82086            0
 .debug_aranges           12320            0
 .debug_ranges            69840            0
-.debug_line             370620            0
-.debug_str              139831            0
+.debug_line             370597            0
+.debug_str              139849            0
 .comment                    73            0
 .debug_frame             45836            0
-.debug_loc              418257            0
+.debug_loc              418199            0
 .stab                      204            0
 .stabstr                   441            0
-Total                 48318316
+Total                 48318282

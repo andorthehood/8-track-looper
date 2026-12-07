@@ -139,6 +139,8 @@ When using USB DFU instead, enter the bootloader manually and use `make BENCHMAR
 
 The Makefile tracks the benchmark option and rebuilds the affected objects and firmware artifacts when it changes. See [`docs/validation.md`](docs/validation.md) for the actual host, build, memory-map, and hardware measurement results, plus the outstanding physical acceptance checks. Successful programming and callback timing alone do not verify audio quality, control wiring, or the input-normalization behavior.
 
+The small due-only mailbox guard is measured in [the snapshot read comparison](docs/benchmarks/display-scheduling.md).
+
 ## Sources and implementation
 
 The authoritative behavior is in [`docs/specification.md`](docs/specification.md), with current checks in [`docs/validation.md`](docs/validation.md). The pure loop engine, instrument control routing, benchmark workload, and LED profile can be tested without hardware; Field mappings live in [`src/field_mapping.h`](src/field_mapping.h), foreground LED/OLED rendering lives in [`src/field_ui.cpp`](src/field_ui.cpp), and engineering status/timing live in [`src/diagnostics.cpp`](src/diagnostics.cpp).
