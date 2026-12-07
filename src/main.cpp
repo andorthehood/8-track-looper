@@ -108,7 +108,6 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
     snapshot.loop_mix_level = encode_level(io_meters[1].Value());
 
     mailbox.Publish(snapshot);
-    diagnostics.RecordUiPublish();
     diagnostics.EndBlock(started, phase,
         {state.length_frames, state.position, snapshot.mode_bits,
          snapshot.flags | (snapshot.armed_mode_bits << 8)});
@@ -148,7 +147,6 @@ int main()
     while(true)
     {
         mailbox.Read(state);
-        diagnostics.RecordUiRead();
         const auto now = daisy::System::GetNow();
         if(now - led_time >= 1000 / looper::config::kLedUpdateHz)
         {

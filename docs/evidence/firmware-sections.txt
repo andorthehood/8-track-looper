@@ -18,15 +18,15 @@ section                   size         addr
 .qspiflash_bss               0   2415919104
 .heap                        0    604034456
 .reserved_for_stack          0    604034456
-.debug_info             913454            0
-.debug_abbrev            82161            0
+.debug_info             913190            0
+.debug_abbrev            82086            0
 .debug_aranges           12320            0
 .debug_ranges            69840            0
-.debug_line             370741            0
-.debug_str              139935            0
+.debug_line             370620            0
+.debug_str              139831            0
 .comment                    73            0
 .debug_frame             45836            0
 .debug_loc              418257            0
 .stab                      204            0
 .stabstr                   441            0
-Total                 48318880
+Total                 48318316
