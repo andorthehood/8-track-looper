@@ -7,6 +7,7 @@
 #include "led_profile.h"
 #include "level_meter.h"
 #include "ui_mailbox.h"
+#include "ui_schedule.h"
 
 #include "daisy_field.h"
 
@@ -20,6 +21,7 @@ alignas(32) float DSY_SDRAM_BSS samples[looper::config::kMaxFrames
                                       * looper::config::kTrackCount];
 looper::Engine* engine = nullptr;
 looper::UiMailbox mailbox;
+looper::UiPublicationSchedule publication_schedule;
 looper::InstrumentControls instrument_controls;
 std::array<looper::LevelMeter, 2> io_meters;
 looper::Diagnostics diagnostics;
@@ -76,42 +78,49 @@ void AudioCallback(daisy::AudioHandle::InputBuffer in,
         out[0][i] = out[1][i] = mono;
     }
     const auto state = engine->GetState();
-    looper::UiSnapshot snapshot;
-    snapshot.position = state.position;
-    snapshot.length_frames = state.length_frames;
+    std::uint32_t mode_bits = 0;
     for(std::size_t track = 0; track < looper::config::kTrackCount; ++track)
-    {
-        snapshot.mode_bits |= static_cast<std::uint32_t>(state.modes[track])
-                              << (track * 2);
-        snapshot.track_pwm[track] = looper::LedPwm(
-            state.playback_levels[track] / looper::config::kPlaybackLedFullScale);
-    }
-    snapshot.flags = state.clipped ? 1u : 0u;
+        mode_bits |= static_cast<std::uint32_t>(state.modes[track]) << (track * 2);
+    std::uint32_t flags = state.clipped ? 1u : 0u;
     if(instrument_controls.GateHeld())
     {
-        snapshot.flags |= 2u;
+        flags |= 2u;
         if(!state.recording)
-            snapshot.flags |= 4u;
+            flags |= 4u;
     }
     const auto armed = instrument_controls.Armed();
-    if(armed.valid)
-        snapshot.armed_mode_bits = static_cast<std::uint32_t>(armed.mode)
-                                   << (armed.track * 2);
-    const auto encode_level = [](float level) -> std::uint32_t {
-        if(!(level > 0.0f))
-            return 0;
-        if(level >= 1.0f)
-            return 65535;
-        return static_cast<std::uint32_t>(level * 65535.0f + 0.5f);
-    };
-    snapshot.recording_level = encode_level(io_meters[0].Value());
-    snapshot.loop_mix_level = encode_level(io_meters[1].Value());
+    const auto armed_mode_bits = armed.valid
+        ? static_cast<std::uint32_t>(armed.mode) << (armed.track * 2) : 0u;
 
-    mailbox.Publish(snapshot);
-    diagnostics.RecordUiPublish();
+    if(publication_schedule.ShouldPublish(state.length_frames))
+    {
+        looper::UiSnapshot snapshot;
+        snapshot.position = state.position;
+        snapshot.length_frames = state.length_frames;
+        snapshot.mode_bits = mode_bits;
+        snapshot.flags = flags;
+        snapshot.armed_mode_bits = armed_mode_bits;
+        for(std::size_t track = 0; track < looper::config::kTrackCount; ++track)
+            snapshot.track_pwm[track] = looper::LedPwm(
+                state.playback_levels[track] / looper::config::kPlaybackLedFullScale);
+        const auto encode_level = [](float level) -> std::uint32_t {
+            if(!(level > 0.0f))
+                return 0;
+            if(level >= 1.0f)
+                return 65535;
+            return static_cast<std::uint32_t>(level * 65535.0f + 0.5f);
+        };
+        snapshot.recording_level = encode_level(io_meters[0].Value());
+        snapshot.loop_mix_level = encode_level(io_meters[1].Value());
+        mailbox.Publish(snapshot);
+        diagnostics.RecordUiPublish();
+    }
+    // Debug captures remain current at every callback, independently of display
+    // publication. Audio, controls, and meter envelopes retain their own rates.
     diagnostics.EndBlock(started, phase,
-        {state.length_frames, state.position, snapshot.mode_bits,
-         snapshot.flags | (snapshot.armed_mode_bits << 8)});
+        {state.length_frames, state.position, mode_bits,
+         flags | (armed_mode_bits << 8)});
+
 }
 
 }
@@ -143,22 +152,21 @@ int main()
     hw.StartAudio(AudioCallback);
 
     looper::UiSnapshot state;
-    std::uint32_t led_time = daisy::System::GetNow();
-    std::uint32_t oled_time = led_time;
+    looper::ForegroundUiSchedule ui_schedule(daisy::System::GetNow());
     while(true)
     {
+        const auto due = ui_schedule.Poll(daisy::System::GetNow());
+        if(!due.Any())
+            continue;
         mailbox.Read(state);
         diagnostics.RecordUiRead();
-        const auto now = daisy::System::GetNow();
-        if(now - led_time >= 1000 / looper::config::kLedUpdateHz)
+        if(due.leds)
         {
-            led_time = now;
             field_ui.UpdateLeds(state);
             diagnostics.RecordLedUpdate();
         }
-        if(now - oled_time >= 1000 / looper::config::kOledUpdateHz)
+        if(due.oled)
         {
-            oled_time = now;
             field_ui.UpdateOled(state, LOOPER_BENCHMARK != 0);
             diagnostics.RecordOledUpdate();
         }

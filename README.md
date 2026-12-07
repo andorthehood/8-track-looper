@@ -150,6 +150,8 @@ python3 tools/benchmark_field.py --elf build/eight_track_looper.elf --program \
 
 This programs muted synthetic firmware, runs through the first lap and every stress phase, saves raw captures, and restores the supplied normal image even when a trial fails. Record the compiler, source revision, exact image hashes, and the same workload when comparing changes. The measured interval covers the application callback; SDK codec conversion and outer ISR work are outside it.
 
+Measured display scheduling results are in [the on-device comparison](docs/benchmarks/display-scheduling.md).
+
 ## Sources and implementation
 
 The authoritative behavior is in [`docs/specification.md`](docs/specification.md), with current checks in [`docs/validation.md`](docs/validation.md). The pure loop engine, instrument control routing, benchmark workload, and LED profile can be tested without hardware; Field mappings live in [`src/field_mapping.h`](src/field_mapping.h), foreground LED/OLED rendering lives in [`src/field_ui.cpp`](src/field_ui.cpp), and engineering status/timing live in [`src/diagnostics.cpp`](src/diagnostics.cpp).

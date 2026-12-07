@@ -13,6 +13,7 @@ endif
 BINARY = build/test_looper$(SUFFIX)
 CONTROL_BINARY = build/test_controls$(SUFFIX)
 WORKLOAD_BINARY = build/test_workload$(SUFFIX)
+UI_BINARY = build/test_ui_schedule$(SUFFIX)
 
 SOURCES = test_looper.cpp ../src/engine.cpp ../src/led_profile.cpp
 HEADERS = $(wildcard ../src/*.h)
@@ -20,10 +21,11 @@ HEADERS = $(wildcard ../src/*.h)
 .PHONY: all test clean
 all: test
 
-test: $(BINARY) $(CONTROL_BINARY) $(WORKLOAD_BINARY)
+test: $(BINARY) $(CONTROL_BINARY) $(WORKLOAD_BINARY) $(UI_BINARY)
 	./$(BINARY)
 	./$(CONTROL_BINARY)
 	./$(WORKLOAD_BINARY)
+	./$(UI_BINARY)
 	python3 -m unittest discover -s . -p 'test_*.py' -v
 
 $(BINARY): $(SOURCES) $(HEADERS) Makefile | build
@@ -34,6 +36,9 @@ $(CONTROL_BINARY): test_controls.cpp ../src/engine.cpp $(HEADERS) Makefile | bui
 
 $(WORKLOAD_BINARY): test_workload.cpp ../src/benchmark_workload.cpp $(HEADERS) Makefile | build
 	$(CXX) $(CXXFLAGS) test_workload.cpp ../src/benchmark_workload.cpp -o $@
+
+$(UI_BINARY): test_ui_schedule.cpp $(HEADERS) Makefile | build
+	$(CXX) $(CXXFLAGS) test_ui_schedule.cpp -o $@
 
 build:
 	mkdir -p $@
